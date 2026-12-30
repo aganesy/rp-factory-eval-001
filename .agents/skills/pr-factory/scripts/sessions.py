@@ -251,7 +251,8 @@ def client_env(base, host=None):
                CLAUDE_CODE_REMOTE=os.getenv("CLAUDE_CODE_REMOTE"))
     if host in ("codex-local", "codex-cloud") and os.getenv("CODEX_ENVIRONMENT_ID"):
         # Use the managed HTTPS route. Do not export GitHub credentials to the model client.
-        env.update(HTTPS_PROXY=os.getenv("HTTPS_PROXY"), https_proxy=os.getenv("https_proxy"),
+        env.update(CODEX_ENVIRONMENT_ID=os.getenv("CODEX_ENVIRONMENT_ID"),
+                   HTTPS_PROXY=os.getenv("HTTPS_PROXY"), https_proxy=os.getenv("https_proxy"),
                    NO_PROXY=os.getenv("NO_PROXY"), no_proxy=os.getenv("no_proxy"))
     return {k: v for k, v in env.items() if v is not None}
 
@@ -271,6 +272,17 @@ def preflight(host, env_id, git, base, sha, env=None):
         if host == "codex-cloud":
             require(re.fullmatch(r"[A-Za-z0-9_][\w.-]{0,127}", env_id or "", re.ASCII),
                     "select a verified Codex Cloud environment")
+            access = subprocess.run(["codex", "cloud", "list", "--env", env_id, "--limit", "1", "--json"],
+                                    capture_output=True, timeout=30, env=env)
+            require(access.returncode == 0, "cannot access Codex Cloud tasks; check codex cloud list and ChatGPT login")
+        elif os.getenv("CODEX_ENVIRONMENT_ID"):
+            # A managed host may allow the launcher to write while denying the nested CLI.
+            probe = subprocess.run(
+                ["codex", "sandbox", "-c", 'sandbox_mode="workspace-write"', "--", "bash", "-c",
+                 'test -w "$(git rev-parse --git-common-dir)" && git ls-remote --exit-code origin HEAD'],
+                capture_output=True, timeout=30, env=env)
+            require(probe.returncode == 0,
+                    "Codex workspace-write sandbox requires writable Git metadata and access to origin")
     else:
         require(not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")
                      or os.getenv("ANTHROPIC_BASE_URL") or os.getenv("CLAUDE_CODE_USE_BEDROCK")

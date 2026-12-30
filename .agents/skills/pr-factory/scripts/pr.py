@@ -87,7 +87,8 @@ def cloud():
 
 
 def codex_auth():
-    return bool(os.getenv("CODEX_ENVIRONMENT_ID") and os.getenv("GH_TOKEN"))
+    return bool(os.getenv("CODEX_ENVIRONMENT_ID") and
+                (os.getenv("GH_TOKEN") or os.getenv("HTTPS_PROXY") or os.getenv("https_proxy")))
 
 
 def process_env(tool):
@@ -139,7 +140,10 @@ def process_env(tool):
         values.update(HTTPS_PROXY=os.getenv("HTTPS_PROXY"), NO_PROXY=os.getenv("NO_PROXY"),
                       https_proxy=os.getenv("https_proxy"), no_proxy=os.getenv("no_proxy"))
         if tool == "gh":
-            values.update(GH_TOKEN=os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"))
+            # gh requires a nonempty token before it will contact the Cloud proxy.
+            # The proxy authenticates the request. Never copy a launcher token to a worker.
+            values["GH_TOKEN"] = (os.getenv("GH_TOKEN") or
+                                  ("managed-proxy" if codex_auth() else os.getenv("GITHUB_TOKEN")))
     env = {name: value for name, value in values.items() if value is not None}
     env.update(GIT_TERMINAL_PROMPT="0", GH_PROMPT_DISABLED="1")
     return env
