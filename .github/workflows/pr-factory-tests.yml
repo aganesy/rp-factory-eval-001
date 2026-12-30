@@ -1,0 +1,36 @@
+# Optional. A caller must require the full run before releasing that same revision.
+name: PR-Factory daily and release tests
+on:
+  schedule:
+    - cron: '17 17 * * *'
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TARGET_SHA: ${{ inputs.sha || github.sha }}
+    steps:
+      - name: Require an immutable commit
+        run: '[[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - name: Run the complete suite
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$TARGET_SHA" ]]
+          echo "full $TARGET_SHA" >> "$GITHUB_STEP_SUMMARY"
+          bash -euo pipefail .github/pr-factory/full.sh

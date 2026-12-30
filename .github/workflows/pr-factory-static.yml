@@ -1,0 +1,98 @@
+# Optional. Install on the default branch after configuring the project's static checks.
+name: PR-Factory static
+run-name: "PF static #${{ inputs.pr }} @ ${{ inputs.sha }} ready ${{ inputs.ready }}"
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+      ready:
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: pr-factory-static-${{ inputs.pr }}
+  cancel-in-progress: false
+env:
+  PR: ${{ inputs.pr }}
+  HEAD_SHA: ${{ inputs.sha }}
+  READY_ID: ${{ inputs.ready }}
+  BASE: ${{ github.event.repository.default_branch }}
+jobs:
+  static:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Restrict the run to the actor's current Ready PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ && "$READY_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e '
+            .state == "open" and .draft == false and .head.sha == env.HEAD_SHA
+            and .head.repo.full_name == env.GITHUB_REPOSITORY and .base.ref == env.BASE
+            and .user.login == env.GITHUB_ACTOR and (.head.ref | startswith("pr-factory/"))
+            and any(.labels[]; .name == "pr-factory")'
+          current=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events?per_page=100" \
+            --jq '.[] | select(.event == "ready_for_review") | .id' | tail -1)
+          [[ "$current" == "$READY_ID" ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Run static checks
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" ]]
+          bash -euo pipefail .github/pr-factory/static.sh
+  publish:
+    needs: static
+    if: always() && !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (needs.static.result == 'success' || needs.static.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Publish the tested status and optionally merge the same head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.static.result }}
+          MERGE: ${{ vars.PR_FACTORY_AUTO_MERGE }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY"
+          gh api "$endpoint/pulls/$PR" | jq -e '
+            .state == "open" and .draft == false and .head.sha == env.HEAD_SHA
+            and .head.repo.full_name == env.GITHUB_REPOSITORY and .base.ref == env.BASE
+            and .user.login == env.GITHUB_ACTOR and (.head.ref | startswith("pr-factory/"))
+            and any(.labels[]; .name == "pr-factory")'
+          current=$(gh api --paginate "$endpoint/issues/$PR/events?per_page=100" \
+            --jq '.[] | select(.event == "ready_for_review") | .id' | tail -1)
+          [[ "$current" == "$READY_ID" ]]
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          gh api -X POST "$endpoint/statuses/$HEAD_SHA" -f state="$state" \
+            -f context=pr-factory/static -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$state" == success && "$MERGE" == true ]]; then
+            # A host refusal can arrive while checks are running. Keep publishing CI.
+            current_pr=$(gh api "$endpoint/pulls/$PR")
+            jq -e '.state == "open" and .draft == false and .head.sha == env.HEAD_SHA
+              and (.labels | type == "array")' <<<"$current_pr" >/dev/null
+            if jq -e 'any(.labels[]; .name == "merge:refused")' <<<"$current_pr" >/dev/null; then
+              echo "The operator must resolve a previous merge refusal."
+              exit 0
+            fi
+            gh api -X PUT "$endpoint/pulls/$PR/merge" -f sha="$HEAD_SHA" -f merge_method=squash |
+              jq -e '.merged == true'
+          fi
