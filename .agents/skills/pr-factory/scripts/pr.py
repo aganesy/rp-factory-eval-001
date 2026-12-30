@@ -1968,7 +1968,7 @@ def main(a):
             check(not running, "inspect the live session Draft instead of opening a second run")
             if cmd == "start" and (cloud() or getattr(a, "host_mode", None) is not None):
                 sessions.check_mode(getattr(a, "host_mode", None))
-            env = sessions.client_env(process_env("client"))
+            env = sessions.client_env(process_env("client"), backend)
             sessions.preflight(backend, a.env_id, git, f.base, current, env)
             if cmd == "launch":
                 return sessions.submit(f, a, git, prompt(a.slot), current, env)

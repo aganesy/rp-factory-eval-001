@@ -240,7 +240,7 @@ def check_mode(mode):
     require(mode in (*WORKER_MODES, "auto"), "select Auto or Accept edits for a writable Claude Code launcher")
 
 
-def client_env(base):
+def client_env(base, host=None):
     # Keep host restrictions and authentication locations, never forward tokens.
     env = dict(base, USER=os.getenv("USER"), SHELL=os.getenv("SHELL"),
                XDG_DATA_HOME=os.getenv("XDG_DATA_HOME"), XDG_RUNTIME_DIR=os.getenv("XDG_RUNTIME_DIR"),
@@ -249,6 +249,10 @@ def client_env(base):
                CODEX_SANDBOX_NETWORK_DISABLED=os.getenv("CODEX_SANDBOX_NETWORK_DISABLED"),
                CLAUDE_CONFIG_DIR=os.getenv("CLAUDE_CONFIG_DIR"), CLAUDECODE=os.getenv("CLAUDECODE"),
                CLAUDE_CODE_REMOTE=os.getenv("CLAUDE_CODE_REMOTE"))
+    if host in ("codex-local", "codex-cloud") and os.getenv("CODEX_ENVIRONMENT_ID"):
+        # Use the managed HTTPS route. Do not export GitHub credentials to the model client.
+        env.update(HTTPS_PROXY=os.getenv("HTTPS_PROXY"), https_proxy=os.getenv("https_proxy"),
+                   NO_PROXY=os.getenv("NO_PROXY"), no_proxy=os.getenv("no_proxy"))
     return {k: v for k, v in env.items() if v is not None}
 
 
