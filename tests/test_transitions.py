@@ -109,6 +109,26 @@ class Transitions(Cases):
         self.refused(github, "assigned ready PR", lambda: github.rework(7, 3, SHA))
         self.refused(github, "assigned ready PR", lambda: github.rework(7, 2, OLD))
 
+    def test_only_an_open_draft_is_held_and_only_an_open_ready_pr_reworked(self):
+        for fields in (dict(state="closed"), dict(draft=False)):
+            github = GitHub(pull(7, "slot:2", pr.BLOCK, **fields))
+            for release in (False, True):
+                with self.subTest(fields=fields, release=release):
+                    self.refused(github, "expected open draft", lambda: github.hold(7, release, "Needs access"))
+        for fields in (dict(state="closed", draft=False), dict(draft=True)):
+            with self.subTest(fields=fields):
+                github = GitHub(pull(7, "slot:2", **fields))
+                self.refused(github, "assigned ready PR", lambda: github.rework(7, 2, SHA))
+
+    def test_guard_accepts_only_the_expected_draft(self):
+        self.assertEqual(GitHub(pull(7, "slot:2")).guard(7, 2, SHA, False)["number"], 7)
+        for fields, slot, sha in ((dict(state="closed"), 2, SHA), (dict(draft=False), 2, SHA), ({}, 3, SHA), ({}, 2, OLD),
+                                  (dict(head=dict(sha=SHA[:12], ref="pr-factory/change-7")), 2, SHA[:12])):
+            with self.subTest(fields=fields, slot=slot, sha=sha[:12]):
+                github = GitHub(pull(7, "slot:2", **fields))
+                kind = "not a draft" if fields.get("draft") is False else ", draft"
+                self.refused(github, f"changed; refresh.*{kind}", lambda: github.guard(7, slot, sha))
+
 
 class Duplicates(Cases):
     def test_newer_draft_is_closed_for_the_older_one(self):
@@ -134,3 +154,25 @@ class Duplicates(Cases):
     def test_started_work_outranks_the_older_draft(self):
         github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", pr.WORK))
         self.assertEqual(github.duplicate(7, 2, 8)["kept"], 8)
+
+    def test_finished_work_outranks_any_draft(self):
+        # The newer PR can be Ready or merged while the older Draft never started.
+        for fields in (dict(draft=False), dict(draft=False, state="closed", merged_at="2026-01-01T12:00:00Z")):
+            with self.subTest(fields=fields):
+                github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", **fields))
+                self.assertEqual(github.duplicate(7, 2, 8)["kept"], 8)
+                self.assertEqual(github.pulls[7]["state"], "closed")
+
+    def test_slot_may_close_the_draft_that_it_claimed_itself(self):
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", pr.WORK))
+        self.assertTrue(github.duplicate(8, 3, 7)["closed"])
+        # Any slot may close an unclaimed one.
+        self.assertTrue(GitHub(pull(7, "slot:2"), pull(8, "slot:3")).duplicate(8, 4, 7)["closed"])
+
+    def test_pr_of_someone_else_is_neither_closed_nor_kept(self):
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", user=dict(login="someone")))
+        self.refused(github, "without changes", lambda: github.duplicate(8, 3, 7))
+        github = GitHub(pull(7, "slot:2", user=dict(login="someone")), pull(8, "slot:3"))
+        self.refused(github, "neither open nor merged", lambda: github.duplicate(8, 3, 7))
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", state="closed"))
+        self.refused(github, "without changes", lambda: github.duplicate(8, 3, 7))
