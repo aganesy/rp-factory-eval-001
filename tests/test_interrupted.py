@@ -196,6 +196,27 @@ class Claims(Interrupted):
         self.assertTrue(self.working(github, 2))
 
 
+class Confirmation(Interrupted):
+    def test_request_without_its_labels_or_its_assignee_is_not_reported_as_created(self):
+        for field, message in (("labels", "did not set the labels"), ("assignees", "did not assign the operator")):
+            github = GitHub()
+            write = github.write
+
+            def partial(method, path, payload):
+                return write(method, path, dict(payload, **{field: []}) if method == "PATCH" and path == "/issues/1" else payload)
+            github.write = partial
+            with self.subTest(field), self.assertRaisesRegex(pr.Error, message):
+                github.draft(REQUEST)
+
+    def test_finding_about_a_file_that_changed_meanwhile_opens_nothing(self):
+        github = GitHub()
+        with patch.object(github, "untouched", return_value=False) as untouched, \
+                self.assertRaisesRegex(pr.Error, "default branch moved and changed a file"):
+            github.seed(BRANCH, "export-once", expected="c" * 40, files=frozenset(["export.py"]))
+        untouched.assert_called_once_with("c" * 40, BASE, frozenset(["export.py"]))
+        self.assertEqual(github.writes, 0)
+
+
 class Handoffs(Interrupted):
     def setUp(self):
         super().setUp()
