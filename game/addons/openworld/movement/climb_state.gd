@@ -66,6 +66,7 @@ func _step(motor: CharacterMotor, command: EntityCommand, delta: float) -> bool:
 		return _go_over(motor, delta)
 	var wall: Dictionary = _wall_ahead(motor, command) if _normal.is_zero_approx() else _wall(motor, Vector3.ZERO, -_flat(_normal))
 	if wall.is_empty():
+		_normal = Vector3.ZERO  # If it takes hold again at once, it looks for another wall.
 		return false
 	if motor.just_pressed(EntityCommand.Action.INTERACT):
 		_let_go = true
@@ -208,7 +209,22 @@ func _way_to(motor: CharacterMotor, distance: float) -> PackedVector3Array:
 
 func _wall_ahead(motor: CharacterMotor, command: EntityCommand) -> Dictionary:
 	var direction: Vector3 = motor.direction(command)
-	return {} if direction.length() < 0.1 else _wall(motor, Vector3.ZERO, direction.normalized())
+	if direction.length() < 0.1:
+		return {}
+	direction = direction.normalized()
+	var wall: Dictionary = _wall(motor, Vector3.ZERO, direction)
+	return _wall_in_corner(motor, direction) if wall.is_empty() and motor.grounded else wall
+
+
+## On the ground a slanted way leads along a wall. In a corner it ends, where the look ahead meets no wall close
+## enough to touch. Then the body must touch the walls on both sides.
+func _wall_in_corner(motor: CharacterMotor, direction: Vector3) -> Dictionary:
+	var start: Vector3 = motor.body().global_position + Vector3.UP * settings.height * CHEST
+	var hit: Dictionary = _ray(motor, start, start + direction * (settings.radius * 2.0 + TOUCH))
+	var along: Vector3 = _flat(direction.slide(hit["normal"])) if hit else Vector3.ZERO
+	if along.is_zero_approx() or _wall(motor, Vector3.ZERO, along).is_empty():
+		return {}
+	return _wall(motor, Vector3.ZERO, -_flat(hit["normal"]))
 
 
 ## Returns the climbable wall in this direction at the height of the chest, or of the knees for a low one.
