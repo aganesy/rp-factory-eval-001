@@ -137,6 +137,29 @@ func test_way_into_a_corner_between_two_walls_leads_up() -> void:
 		check(height() > 1.7, "stays at %s with the view %s" % [at(), yaw])
 
 
+func test_corner_can_be_climbed_from_the_ground_at_every_slant() -> void:
+	block(Vector3(-1.5, 2, 2), Vector3(1, 4, 6))
+	for slanted: Vector2 in [Vector2(-1, -1), Vector2(-0.6, -1), Vector2(-1, -0.6)]:
+		place(Vector3(-0.5, 0, 0.5))
+		await play(70, slanted)
+		check(height() > 1.2, "only at %s with %s" % [at(), slanted])
+	# Along one wall it still walks.
+	place(Vector3(0.0, 0, 0.5))
+	await play(20, Vector2(1, -1))
+	equal(motor.state, &"ground")
+	check(at().x > 0.3, str(at()))
+
+
+func test_next_wall_can_be_held_after_one_has_vanished() -> void:
+	await play(40, TO_WALL)
+	var before: float = height()
+	block(Vector3(1.4, 2, 0.5), Vector3(2, 4, 4))
+	wall.position.x = -20.0
+	await play(40, Vector2(1, 0))
+	equal(motor.state, &"climb")
+	check(height() > before + 0.8, "hangs at %s" % at())
+
+
 func test_slanted_way_beside_the_edge_takes_no_hold() -> void:
 	var slanted: Vector2 = Vector2(-0.1, -1)
 	place(Vector3(2.05, 0, 0.5))
