@@ -136,6 +136,17 @@ func test_skill_waits_for_its_cooldown() -> void:
 	equal(_hero.hits.size(), 2)
 
 
+func test_loading_does_not_end_the_cooldown() -> void:
+	_hero.combat.skill = _attack(&"blast", 3.0)
+	_hero.combat.skill.cooldown = 2.0
+	_play([SKILL] + _wait(60))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_world.export_state(), "", true, true))
+	_hero.combat.skill_cooldown = 0.0
+	_world.restore_state(saved)
+	_play([0, SKILL] + _wait(30))
+	equal(_hero.hits.size(), 1)
+
+
 func test_dodge_avoids_a_hit_at_its_start_but_not_at_its_end() -> void:
 	# The attack of the hero lands 6 ticks after its start, in tick 6.
 	for wait: int in [3, 0]:
