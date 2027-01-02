@@ -248,6 +248,11 @@ class Handoffs(Interrupted):
         with self.assertRaisesRegex(pr.Error, "head or slot changed"):
             self.github.guard(1, 2, self.head, True)
 
+    def test_new_worker_of_the_same_slot_finds_the_draft_unclaimed(self):
+        result = self.handoff(self.head, to=2)
+        self.assertEqual((result["slot"], result["labels"]), (2, sorted([pr.MARK, "P1", "slot:2"])))
+        self.assertNotEqual(result["sha"], self.head)
+
     def test_lost_handoff_continues_from_the_new_head(self):
         self.github.lose = 2
         with self.assertRaises(Lost):
