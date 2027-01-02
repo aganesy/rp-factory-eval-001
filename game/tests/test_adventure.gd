@@ -193,6 +193,13 @@ func test_damaged_save_falls_back_to_the_one_before() -> void:
 	check(game.save_game(), "the player knows already that the save is damaged")
 	check(game.load_game())
 	equal(message.text, "Loaded")
+	# A chest that the player opens after the fallback is saved too.
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	check(game.load_game())
+	expect_error("is no save")
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(3)
+	equal(game.saves.inspect(DemoAdventure.SLOT), SaveGame.Result.OK)
 
 
 func test_save_of_a_newer_game_is_not_passed_over() -> void:
@@ -204,6 +211,11 @@ func test_save_of_a_newer_game_is_not_passed_over() -> void:
 	expect_error("has format 99")
 	check(not game.save_game(), "replaced without asking")
 	expect_error("has format 99")
+	# The player may save again now, but a chest may not decide that.
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(3)
+	expect_error("has format 99")
+	equal(game.saves.inspect(DemoAdventure.SLOT), SaveGame.Result.NEWER)
 
 
 func test_chest_opens_once_for_a_near_hero_after_its_guards() -> void:

@@ -132,5 +132,7 @@ func _on_goal_happened(event: StringName, _data: Dictionary) -> void:
 
 ## Says nothing if it worked, so that the message about the chest stays.
 func _save_progress() -> void:
-	if saves.save(SLOT) != SaveGame.Result.OK:
+	# After the fallback the player knows of the damage. A newer save is never replaced without a question.
+	var is_damaged: bool = _may_replace and saves.inspect(SLOT) == SaveGame.Result.DAMAGED
+	if saves.save(SLOT, is_damaged) != SaveGame.Result.OK:
 		show_message("Not saved: " + saves.error)
