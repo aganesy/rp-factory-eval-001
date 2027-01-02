@@ -113,6 +113,17 @@ func test_it_gets_around_a_low_wall() -> void:
 	check(prey.combat.health < prey.stats.max_health, "it is at %s" % enemy.body().global_position)
 
 
+func test_two_enemies_patrol_in_different_ways() -> void:
+	prey.body().global_position = Vector3(0, 0, 70)
+	var ways: Array[Vector3] = []
+	for id: StringName in [&"first", &"second"]:
+		var at: Vector3 = Vector3(20.0 * ways.size(), 0, 0)
+		var enemy: Fighter = spawn("brute", 5.0, 0.0, id, at)
+		await play(4.0)
+		ways.append(enemy.body().global_position - at)
+	check(ways[0].distance_to(ways[1]) > 0.5, "both are at %s" % ways[0])
+
+
 func test_it_climbs_steps() -> void:
 	var enemy: Fighter = spawn()
 	for i: int in 4:
@@ -294,11 +305,13 @@ func test_camp_of_the_main_scene_attacks_the_hero() -> void:
 	equal(attackers.size(), 2, "both enemies hit")
 
 
-func spawn(kind: String = "brute", respawn_time: float = 5.0, yaw: float = 0.0) -> Fighter:
+func spawn(kind: String = "brute", respawn_time: float = 5.0, yaw: float = 0.0, id: StringName = &"camp",
+		at: Vector3 = Vector3.ZERO) -> Fighter:
 	var place: Node3D = Node3D.new()
+	place.position = at
 	place.rotation.y = yaw
 	var point: SpawnPoint = SpawnPoint.new()
-	point.id = &"camp"
+	point.id = id
 	point.enemy = load("res://demo/enemies/%s.tscn" % kind)
 	point.respawn_time = respawn_time
 	place.add_child(point)

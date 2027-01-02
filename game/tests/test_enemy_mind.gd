@@ -25,6 +25,12 @@ func test_it_patrols_near_its_home_and_rests_in_between() -> void:
 	check(farthest > 1.0 and farthest <= _mind.settings.patrol_distance + 0.1, "walked %.1f m away" % farthest)
 
 
+func test_patrol_ends_at_an_obstacle() -> void:
+	_walls = [Rect2(-50, -1, 100, 0.5), Rect2(-50, 1, 100, 0.5), Rect2(-1, -50, 0.5, 100), Rect2(1, -50, 0.5, 100)]
+	_run(40.0)
+	check(_states.count(EnemyMind.State.PATROL) >= 3, str(_states))
+
+
 func test_it_sees_ahead_hears_close_by_and_not_through_walls() -> void:
 	for case: Array in [[Vector3(0, 0, -10), true, true], [Vector3(0, 0, -15), true, false], [Vector3(0, 0, 10), true, false],
 			[Vector3(0, 0, 2), true, true], [Vector3(0, 0, -10), false, false], [Vector3(0, 0, 2), false, false]]:
@@ -176,6 +182,15 @@ func test_target_cannot_escape_by_running_around_it() -> void:
 	check(_attacks > 0)
 
 
+func test_it_walks_around_a_wall_on_its_way_home() -> void:
+	_target(Vector3(0, 0, -10))
+	_run(2.0)
+	_view.has_target = false
+	_walls = [Rect2(-3, -5, 6, 1)]
+	_run(16.0)
+	check(EnemyMind.State.REST in _states, "it is at %s" % _view.position)
+
+
 func test_it_finds_either_end_of_a_wide_wall() -> void:
 	for start: float in [-7.0, -53.0]:
 		_use(EnemySettings.new())
@@ -199,23 +214,25 @@ func test_it_passes_many_obstacles_on_a_long_way() -> void:
 
 
 func test_saving_and_loading_at_any_time_changes_nothing() -> void:
-	var results: Array[Array] = []
-	for reload: bool in [false, true]:
-		_use(EnemySettings.new())
-		_walls = [Rect2(-3, -5, 6, 1)]
-		var path: Array[Vector3] = []
-		for i: int in 60 * 50:
-			_view.has_target = i > 1200 and i < 1900
-			_view.target = Vector3(0, 0, -10)
-			if reload and i % 7 == 0:
-				var saved: String = JSON.stringify(_mind.export_state(), "", true, true)
-				_mind = EnemyMind.new(_mind.settings, Vector3.ONE)
-				_mind.restore_state(JSON.parse_string(saved))
-			_tick()
-			path.append(_view.position)
-		results.append(path)
-	check(results[0] == results[1], "the enemy took another way")
-	check(results[0][1899].z < -6.0, "it did not pass the wall")
+	# It passes the first wall at once. At the second one it needs several attempts.
+	for wall: Rect2 in [Rect2(-3, -5, 6, 1), Rect2(-7, -5, 60, 1)]:
+		var results: Array[Array] = []
+		for reload: bool in [false, true]:
+			_use(EnemySettings.new())
+			_walls = [wall]
+			var path: Array[Vector3] = []
+			for i: int in 60 * 50:
+				_view.has_target = i > 1200 and i < 2900
+				_view.target = Vector3(0, 0, -10)
+				if reload and i % 7 == 0:
+					var saved: String = JSON.stringify(_mind.export_state(), "", true, true)
+					_mind = EnemyMind.new(_mind.settings, Vector3.ONE)
+					_mind.restore_state(JSON.parse_string(saved))
+				_tick()
+				path.append(_view.position)
+			results.append(path)
+		check(results[0] == results[1], "the enemy took another way at %s" % wall)
+		check(results[0][2899].z < -6.0, "it did not pass %s" % wall)
 
 
 func _use(settings: EnemySettings) -> void:
