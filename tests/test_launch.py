@@ -1,8 +1,13 @@
+import json
 import os
+from pathlib import Path
+import subprocess
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
 
+import guard
 import sessions
 
 
@@ -58,6 +63,20 @@ class Launch(unittest.TestCase):
         self.assertEqual((result["ticket"], joined), (f"3:2:1:{launched['2']}", set()))
         for text in (f"Run PF join {result['ticket']} once.", sessions.fingerprint(), "Leave docs alone."):
             self.assertIn(text, result["prompt"])
+
+    def test_hooks_take_a_session_with_this_prompt_for_its_worker(self):
+        a = options(2)
+        result = self.submit(FakeGitHub(a), a)
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = Path(folder, "transcript.jsonl")
+            transcript.write_text(json.dumps(dict(type="user", message=dict(content=result["prompt"]))), encoding="utf-8")
+            call = dict(transcript_path=str(transcript), cwd=folder)
+            asked = guard.decide(dict(call, hook_event_name="PermissionRequest"))
+            self.assertEqual(asked["hookSpecificOutput"]["decision"]["behavior"], "deny")
+            joined = subprocess.CompletedProcess([], 0, "{}", "")
+            with patch.object(guard.subprocess, "run", return_value=joined) as run:
+                self.assertEqual(guard.decide(dict(call, hook_event_name="Stop"))["decision"], "block")
+        self.assertEqual(run.call_args.args[0][-4:], ["--repo", "example/project", "join", result["ticket"]])
 
     def test_slot_is_reserved_only_once(self):
         github = FakeGitHub(options())

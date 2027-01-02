@@ -146,6 +146,24 @@ class MergeState(unittest.TestCase):
         self.assertIn("still computes", self.verdict(State({})))
         self.assertEqual(self.sleep.call_count, 3)
 
+    def test_conflict_found_while_waiting_is_reported(self):
+        self.assertEqual(self.verdict(State({}, dict(mergeable=False))), "conflict")
+
+    def test_unfinished_checks_are_reported_before_rules_and_merge_state(self):
+        for ci in ("failed", "pending"):
+            for state in ({}, dict(mergeable=True, mergeable_state="blocked")):
+                with self.subTest(ci=ci, state=state):
+                    self.assertEqual(self.verdict(State(state, ci=ci, checks=())), ci)
+        self.sleep.assert_not_called()
+
+    def test_pushed_head_is_awaited(self):
+        github = State({}, {}, dict(head=dict(sha=MOVED, ref="pr-factory/change-1")))
+        github.early = {}
+        self.assertEqual(pr.head(github.settle(1, SHA)), MOVED)
+        self.assertEqual(github.reads, 3)
+        # The caller's guard then judges the old head.
+        self.assertIsNone(State({}).settle(1, SHA))
+
     def test_wait_ends_when_the_pr_closes(self):
         self.verdict(State({}, dict(state="closed")))
         self.sleep.assert_not_called()
