@@ -102,7 +102,7 @@ func _write_help() -> void:
 	lines.append_array(CONTROLS)
 	for station: DemoStation in stations:
 		lines.append_array(station.controls)
-	lines.append_array(["Esc: release the mouse, click: use it again", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
+	lines.append_array(["Esc: release the mouse, click: use it again", "F1: hide this text, F10: quit, F11: full screen", "", "FEATURES SO FAR"])
 	for station: DemoStation in stations:
 		lines.append("%s: %s" % [station.title, station.description])
 	help.text = "\n".join(lines)
