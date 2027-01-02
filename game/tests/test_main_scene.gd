@@ -46,6 +46,8 @@ func test_help_shows_controls_and_every_station() -> void:
 	for station: DemoStation in stations:
 		check(station.title != "" and station.description != "", station.name)
 		check("%s: %s" % [station.title, station.description] in text, station.title)
+		for line: String in station.controls:
+			check(line in text, line)
 
 
 func test_stations_stay_in_their_own_area_and_leave_the_start_free() -> void:

@@ -1,23 +1,25 @@
 extends GameTestCase
-## A character that walks and fights, and the area in demo/combat.tscn.
+## A character that walks and fights, and the combat station of the main scene.
 
-const AREA: PackedScene = preload("res://demo/combat.tscn")
+const MAIN: PackedScene = preload("res://demo/main.tscn")
 const ATTACK: int = EntityCommand.Action.ATTACK
 const SKILL: int = EntityCommand.Action.SKILL
 const DODGE: int = EntityCommand.Action.DODGE
 const FORWARD: Vector2 = Vector2(0, -1)
 
-var area: Node3D
+var station: Node
 var world: SimWorld
 var hero: Fighter
 var target: TrainingTarget
 
 
 func before_each() -> void:
-	area = add(AREA.instantiate()) as Node3D
-	world = area.get_node("World") as SimWorld
-	hero = area.get_node("Hero/Motor") as Fighter
-	target = area.get_node("Targets/First/Entity") as TrainingTarget
+	var main: Node = add(MAIN.instantiate())
+	station = main.get_node("Combat")
+	world = main.get_node("World") as SimWorld
+	hero = main.get_node("Hero/Motor") as Fighter
+	target = station.get_node("Targets/First/Entity") as TrainingTarget
+	hero.body().global_position = target.combat.body.global_position + Vector3(0, 0, 4)
 	await play([0, 0, 0, 0, 0])
 	check(hero.grounded)
 
@@ -61,7 +63,7 @@ func test_dodge_moves_the_character_in_the_wanted_direction() -> void:
 
 
 func test_dodge_over_an_edge_falls() -> void:
-	hero.body().global_position = Vector3(19.0, 0.0, 0.0)
+	hero.body().global_position = Vector3(74.0, 0.0, 0.0)
 	await play([DODGE] + wait(12), Vector2(1, 0))
 	check(hero.body().global_position.y < -0.05)
 	await play(wait(20))
@@ -124,7 +126,7 @@ func test_player_defeats_no_target_but_sees_the_damage() -> void:
 	world.set_source(&"hero", PlayerCommandSource.new())
 	Input.action_press(&"attack")
 	await ticks(12)
-	var numbers: Node = area.get_node("DamageNumbers")
+	var numbers: Node = station.get_node("DamageNumbers")
 	equal(numbers.get_child_count(), 1)
 	equal((numbers.get_child(0) as Label3D).text, "53")
 	check(target.combat.health < target.combat.stats.max_health)
@@ -135,7 +137,7 @@ func test_player_defeats_no_target_but_sees_the_damage() -> void:
 
 
 func test_attack_area_is_visible_only_before_and_during_the_hit() -> void:
-	var shown: AttackArea = area.find_children("*", "AttackArea", false, false)[0] as AttackArea
+	var shown: AttackArea = station.find_children("*", "AttackArea", false, false)[0] as AttackArea
 	check(not shown.visible)
 	await play([ATTACK, 0, 0])
 	check(shown.visible)

@@ -100,7 +100,7 @@ All fighters that can hit each other belong to one `CombatArena`:
 - Something that fights without walking, such as a turret, can own a
   `CombatComponent` directly. See `demo/training_target.gd`.
 
-Open `demo/combat.tscn` to try it.
+The station `demo/stations/20_combat.tscn` shows it in the main scene.
 
 ## Stream a large world
 
