@@ -1,15 +1,14 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://addons/openworld/combat/fighter.gd" id="1"]
-[ext_resource type="Resource" path="res://demo/combat/hero_stats.tres" id="2"]
-[ext_resource type="Script" path="res://addons/openworld/combat/attack_data.gd" id="3"]
-[ext_resource type="Resource" path="res://demo/combat/slash_1.tres" id="4"]
-[ext_resource type="Resource" path="res://demo/combat/slash_2.tres" id="5"]
-[ext_resource type="Resource" path="res://demo/combat/slash_3.tres" id="6"]
-[ext_resource type="Resource" path="res://demo/combat/whirl.tres" id="7"]
-[ext_resource type="Resource" path="res://demo/combat/hero_dodge.tres" id="8"]
-[ext_resource type="Script" path="res://demo/hero.gd" id="9"]
-[ext_resource type="Script" path="res://addons/openworld/movement/stamina.gd" id="10"]
+[ext_resource type="Script" path="res://addons/openworld/party/party_fighter.gd" id="1"]
+[ext_resource type="Script" path="res://addons/openworld/party/party_member.gd" id="2"]
+[ext_resource type="Resource" path="res://demo/party/azure.tres" id="3"]
+[ext_resource type="Resource" path="res://demo/party/cinder.tres" id="4"]
+[ext_resource type="Resource" path="res://demo/party/moss.tres" id="5"]
+[ext_resource type="Resource" path="res://demo/party/dusk.tres" id="6"]
+[ext_resource type="Script" path="res://addons/openworld/presentation/party_figure.gd" id="7"]
+[ext_resource type="Script" path="res://demo/hero.gd" id="8"]
+[ext_resource type="Script" path="res://addons/openworld/movement/stamina.gd" id="9"]
 
 [ext_resource type="Script" path="res://addons/openworld/presentation/state_visual.gd" id="wing_script"]
 
@@ -17,22 +16,11 @@
 height = 1.8
 radius = 0.35
 
-[sub_resource type="StandardMaterial3D" id="cloth"]
-albedo_color = Color(0.25, 0.55, 0.85, 1)
-
-[sub_resource type="CapsuleMesh" id="figure"]
-material = SubResource("cloth")
-radius = 0.35
-height = 1.8
-
-[sub_resource type="BoxMesh" id="nose"]
-size = Vector3(0.18, 0.12, 0.3)
-
 [sub_resource type="PrismMesh" id="wing"]
 size = Vector3(2.6, 0.35, 1.1)
 
 [node name="Hero" type="CharacterBody3D"]
-script = ExtResource("9")
+script = ExtResource("8")
 
 [node name="Shape" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -40,23 +28,16 @@ shape = SubResource("shape")
 
 [node name="Motor" type="Node" parent="." node_paths=PackedStringArray("stamina")]
 script = ExtResource("1")
+members = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6")])
 stamina = NodePath("Stamina")
 id = &"hero"
-stats = ExtResource("2")
-combo = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
-skill = ExtResource("7")
-dodge = ExtResource("8")
 
 [node name="Stamina" type="Node" parent="Motor"]
-script = ExtResource("10")
+script = ExtResource("9")
 
-[node name="Figure" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("figure")
-
-[node name="Nose" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.4)
-mesh = SubResource("nose")
+[node name="Figure" type="Node3D" parent="." node_paths=PackedStringArray("party")]
+script = ExtResource("7")
+party = NodePath("../Motor")
 
 [node name="Wing" type="MeshInstance3D" parent="." node_paths=PackedStringArray("motor")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0.1)

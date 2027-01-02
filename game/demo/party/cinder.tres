@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/party/party_member.gd" id="1"]
+[ext_resource type="Script" path="res://addons/openworld/combat/attack_data.gd" id="2"]
+[ext_resource type="Resource" path="res://demo/combat/hero_dodge.tres" id="3"]
+[ext_resource type="Resource" path="res://demo/party/cinder_stats.tres" id="4"]
+[ext_resource type="Resource" path="res://demo/party/cinder_attack.tres" id="5"]
+[ext_resource type="Resource" path="res://demo/party/cinder_skill.tres" id="6"]
+[ext_resource type="PackedScene" path="res://demo/party/cinder.tscn" id="7"]
+
+[resource]
+script = ExtResource("1")
+title = "Cinder"
+stats = ExtResource("4")
+combo = Array[ExtResource("2")]([ExtResource("5")])
+skill = ExtResource("6")
+dodge = ExtResource("3")
+figure = ExtResource("7")

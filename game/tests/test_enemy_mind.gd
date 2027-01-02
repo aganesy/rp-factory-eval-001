@@ -56,6 +56,28 @@ func test_it_stands_still_while_it_attacks_and_aims_only_at_first() -> void:
 		near(command.look.x, case[1], 0.05, "%.1f s after the start" % case[0])
 
 
+func test_pause_begins_after_the_attack() -> void:
+	_target(Vector3(0, 0, -1.5))
+	_tick()
+	equal(_attacks, 1)
+	_view.attack_time = 0.0
+	_run(5.0)
+	_view.attack_time = -1.0
+	_run(_mind.settings.attack_pause - 0.1)
+	equal(_attacks, 1, "too early")
+	_run(0.2)
+	equal(_attacks, 2)
+
+
+func test_it_turns_to_a_target_beside_it_without_walking() -> void:
+	_target(Vector3(0, 0, -1.5))
+	_tick()
+	_target(Vector3(1.5, 0, 0))
+	_run(0.5)
+	near(_view.yaw, -PI / 2, 0.06)
+	check(_view.position.length() < 0.15, "it walked to %s" % _view.position)
+
+
 func test_ranged_enemy_keeps_its_distance() -> void:
 	var settings: EnemySettings = EnemySettings.new()
 	settings.attack_distance = 9.0

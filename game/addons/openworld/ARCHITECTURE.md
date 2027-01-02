@@ -11,6 +11,7 @@ and saves. Networking itself is not part of the framework.
 | `movement/` | Walking, jumping, climbing, gliding, stamina and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `enemies/` | Decisions of enemies, and places where they appear. |
+| `party/` | Characters that take turns in one body. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | `elements/` | Elements on a target and their reactions. |
 | any other | More gameplay, such as quests. |
@@ -148,6 +149,20 @@ call registers everything below a node and connects the brains:
   real path finding, for example in another `CommandSource`.
 
 The station `demo/stations/60_enemies.tscn` has a melee and a ranged enemy.
+
+## Play a party
+
+Use `PartyFighter` in place of `Fighter` and list up to four `PartyMember`
+resources. They take turns in one body:
+
+- A switch changes only who fights. Position, motion, the way to move and the
+  stamina stay, and so do elements. A switch on a wall or in the air goes on
+  there. It ends an attack at once and is refused during a dodge or a hold.
+- Each character keeps its health and cooldown, which runs on while it waits.
+  Change the health of others with `heal`, and read it with `health_of`.
+- A defeated character is replaced at once by the next living one. `happened`
+  reports `switched`, and `party_defeated` when nobody is left.
+- `PartyFigure` and `PartyBar` show the character in the field and the party.
 
 ## Add elements and reactions
 

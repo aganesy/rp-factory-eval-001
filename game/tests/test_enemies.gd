@@ -203,20 +203,19 @@ func test_arena_and_fighters_are_freed_together() -> void:
 	equal([fighter.get_ref(), place.get_ref()], [null, null])
 
 
-func test_player_can_defeat_the_camp_and_gets_up_after_a_defeat() -> void:
+func test_camp_of_the_main_scene_attacks_the_hero() -> void:
 	var main: Node = add(MAIN.instantiate())
 	var hero: Fighter = main.call("motor")
-	var station: DemoStation = null
-	for each: DemoStation in main.get("stations"):
-		station = each if each.title == "Enemies" else station
+	var attackers: Dictionary[String, bool] = {}
+	hero.happened.connect(func(event: StringName, data: Dictionary) -> void:
+		if event == &"damaged":
+			attackers[data["source"]] = true)
 	await ticks(5)
-	hero.body().global_position = station.global_position + Vector3(-5, 0, 1)
+	for station: DemoStation in main.get("stations"):
+		if station.title == "Enemies":
+			hero.body().global_position = station.global_position + Vector3(-1, 0, 2)
 	await ticks(60 * 8)
-	check(hero.combat.health < hero.stats.max_health, "the enemies do nothing")
-	hero.combat.lose_health(10000.0, &"", &"")
-	await ticks(60 * 3 + 5)
-	equal(hero.combat.health, hero.stats.max_health)
-	check(hero.body().global_position.distance_to(station.global_position) > 10.0, "it is still in the camp")
+	equal(attackers.size(), 2, "both enemies hit")
 
 
 func spawn(kind: String = "brute", respawn_time: float = 5.0, yaw: float = 0.0) -> Fighter:

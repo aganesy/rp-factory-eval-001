@@ -193,7 +193,8 @@ func test_hero_glides_from_tower_to_tower_in_the_main_scene() -> void:
 
 func test_defeated_or_held_fighter_falls() -> void:
 	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
-	var fighter: Fighter = main.get_node("Hero/Motor") as Fighter
+	var fighter: PartyFighter = main.get_node("Hero/Motor") as PartyFighter
+	fighter.members = fighter.members.slice(0, 1)  # Nobody takes over.
 	var demo_world: SimWorld = main.get_node("World") as SimWorld
 	for defeats: bool in [false, true]:
 		fighter.body().global_position = Vector3(0, 30, 0)

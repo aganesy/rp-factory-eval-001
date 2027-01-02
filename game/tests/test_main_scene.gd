@@ -50,6 +50,16 @@ func test_help_shows_controls_and_every_station() -> void:
 			check(line in text, line)
 
 
+func test_help_leaves_the_middle_of_the_screen_free_with_twice_the_features() -> void:
+	var help: Label = main.get_node("Help/Text") as Label
+	help.text += "\n" + help.text.get_slice("FEATURES SO FAR", 1)
+	await ticks(2)
+	var screen: Vector2 = Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"),
+			ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var area: Rect2 = help.get_global_rect()
+	check(area.end.x < screen.x * 0.4 and area.end.y < screen.y, "text covers %s" % area)
+
+
 func test_stations_stay_in_their_own_area_and_leave_the_start_free() -> void:
 	var half: float = DemoStation.SIZE * 0.5
 	for station: DemoStation in main.get("stations"):
@@ -79,3 +89,18 @@ func test_hero_returns_after_a_fall_from_the_world() -> void:
 	check(landings.all(func(speed: float) -> bool: return speed < 2.0), "landed with %s m/s" % [landings])
 	check(Vector2(hero.global_position.x, hero.global_position.z).length() < 10.0, "hero at %s" % hero.global_position)
 	near(hero.global_position.y, 0.0, 0.02)
+
+
+func test_defeated_hero_tries_again_from_the_start() -> void:
+	var fighter: Fighter = hero.get_node("Motor") as Fighter
+	var start: Vector3 = hero.global_position
+	hero.global_position += Vector3(6, 0, 0)
+	fighter.combat.lose_health(INF, &"test", &"test")
+	await ticks(60)
+	check(fighter.combat.is_defeated(), "the defeat must be visible for a moment")
+	await ticks(120)
+	equal(fighter.combat.health, fighter.combat.stats.max_health)
+	check(hero.global_position.distance_to(start) < 0.05, "hero at %s" % hero.global_position)
+	Input.action_press(&"move_forward")
+	await ticks(30)
+	check(hero.global_position.distance_to(start) > 1.0, "cannot walk")
