@@ -1,0 +1,83 @@
+class_name PlayerCommandSource
+extends CommandSource
+## Turns keyboard, mouse and gamepad into commands. Gameplay code never reads [Input] itself.
+
+const ACTIONS: Dictionary[StringName, int] = {
+	&"jump": EntityCommand.Action.JUMP,
+	&"sprint": EntityCommand.Action.SPRINT,
+	&"attack": EntityCommand.Action.ATTACK,
+	&"skill": EntityCommand.Action.SKILL,
+	&"burst": EntityCommand.Action.BURST,
+	&"interact": EntityCommand.Action.INTERACT,
+}
+const KEYS: Dictionary[StringName, Key] = {
+	&"move_left": KEY_A,
+	&"move_right": KEY_D,
+	&"move_forward": KEY_W,
+	&"move_back": KEY_S,
+	&"jump": KEY_SPACE,
+	&"sprint": KEY_SHIFT,
+	&"skill": KEY_E,
+	&"burst": KEY_Q,
+	&"interact": KEY_F,
+}
+const MOUSE: Dictionary[StringName, MouseButton] = {&"attack": MOUSE_BUTTON_LEFT}
+const PAD: Dictionary[StringName, JoyButton] = {
+	&"jump": JOY_BUTTON_A,
+	&"sprint": JOY_BUTTON_RIGHT_SHOULDER,
+	&"attack": JOY_BUTTON_X,
+	&"skill": JOY_BUTTON_LEFT_SHOULDER,
+	&"burst": JOY_BUTTON_Y,
+	&"interact": JOY_BUTTON_B,
+}
+const STICK: Dictionary[StringName, Vector2i] = {
+	&"move_left": Vector2i(JOY_AXIS_LEFT_X, -1),
+	&"move_right": Vector2i(JOY_AXIS_LEFT_X, 1),
+	&"move_forward": Vector2i(JOY_AXIS_LEFT_Y, -1),
+	&"move_back": Vector2i(JOY_AXIS_LEFT_Y, 1),
+}
+
+## View direction, set by the camera. The command carries it into the simulation.
+var look: Vector2 = Vector2.ZERO
+
+
+func _init() -> void:
+	add_missing_actions()
+
+
+func sample(_entity: SimEntity, _tick: int) -> EntityCommand:
+	var actions: int = 0
+	for action: StringName in ACTIONS:
+		if Input.is_action_pressed(action):
+			actions |= ACTIONS[action]
+	return EntityCommand.create(
+			Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"), actions, look)
+
+
+## Adds default bindings. Actions that the project already defines stay as they are.
+static func add_missing_actions() -> void:
+	var events: Dictionary[StringName, Array] = {}
+	for action: StringName in KEYS:
+		var key: InputEventKey = InputEventKey.new()
+		key.physical_keycode = KEYS[action]  # The same place on every keyboard layout.
+		events.get_or_add(action, []).append(key)
+	for action: StringName in MOUSE:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE[action]
+		events.get_or_add(action, []).append(click)
+	for action: StringName in PAD:
+		var press: InputEventJoypadButton = InputEventJoypadButton.new()
+		press.button_index = PAD[action]
+		events.get_or_add(action, []).append(press)
+	for action: StringName in STICK:
+		var tilt: InputEventJoypadMotion = InputEventJoypadMotion.new()
+		tilt.axis = STICK[action].x as JoyAxis
+		tilt.axis_value = STICK[action].y
+		events.get_or_add(action, []).append(tilt)
+	for action: StringName in events:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action, 0.2)
+		for event: InputEvent in events[action]:
+			event.device = -1  # Any device.
+			InputMap.action_add_event(action, event)

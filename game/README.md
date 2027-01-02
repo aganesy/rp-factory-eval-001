@@ -46,5 +46,7 @@ check, and after 60 seconds.
 ## Rules
 
 - Declare all types. An untyped declaration is an error.
+- Keep input, game state and presentation apart, as described in
+  [ARCHITECTURE.md](addons/openworld/ARCHITECTURE.md).
 - Commit the `.uid` and `.import` files that Godot creates next to a file.
 - Add only original or freely licensed material.
