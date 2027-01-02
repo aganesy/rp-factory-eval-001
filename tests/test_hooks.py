@@ -10,6 +10,7 @@ from unittest.mock import patch
 import cards
 import guard
 import limits
+import sessions
 
 FILES = [f"tests/test_{i}.py" for i in range(40)]
 TICKET = "3:1:1:" + "a" * 24
@@ -80,6 +81,46 @@ class Hooks(unittest.TestCase):
         for text in guard.OVER:
             self.assertIsNone(self.stop(1, stderr=text))
         self.assertIsNone(self.stop(last_assistant_message=f"Saved.\n{guard.EXIT} stopped by the user"))
+
+    def test_every_end_of_a_session_is_recognized_by_its_real_message(self):
+        token = TICKET.split(":")[-1]
+        data = dict(host="native-cloud", head="d" * 40, generation=[1], active={}, policy="", bots=[],
+                    skill=sessions.fingerprint(), first_only=False, claude_cloud=True)
+
+        class Run:
+            """An open run with one slot. Its worker was launched with the ticket."""
+            me, base, repo = "operator", "main", "example/project"
+
+            def __init__(self, launched=token, state="open", **changes):
+                self.launched = launched
+                self.pull = dict(number=3, state=state, draft=True, user=dict(login=self.me), base=dict(ref=self.base),
+                                 head=dict(ref=sessions.BRANCH, sha="d" * 40, repo=dict(full_name=self.repo)),
+                                 changed_files=0, body=sessions.body(dict(data, **changes)))
+
+            def coordination(self, n):
+                return self.pull
+
+            def notes(self, n):
+                return [dict(id=i, body=f"<!-- pr-factory session {kind} 1 1 {self.launched} -->")
+                        for i, kind in enumerate(("launch", "join"))]
+
+        sessions.check_in(Run(), TICKET, join=True)
+        for name, run in (("closed run", Run(state="closed")), ("replaced worker", Run(generation=[2])),
+                          ("lost launch", Run(launched="b" * 24)), ("other installation", Run(skill="0" * 64))):
+            with self.subTest(name):
+                with self.assertRaises(ValueError) as refused:
+                    sessions.check_in(run, TICKET, join=True)
+                self.assertIsNone(self.stop(1, stderr=f"PR-Factory FAILED: {refused.exception}"))
+
+    def test_mentioning_the_exit_line_does_not_end_a_worker(self):
+        for text in (f"I will end with '{guard.EXIT} REASON' later.", f"{guard.EXIT} REASON\n" + "Still at work.\n" * 3):
+            with self.subTest(text=text):
+                self.assertEqual(self.stop(last_assistant_message=text)["reason"], guard.CONTINUE)
+
+    def test_quoted_worker_prompt_changes_nothing_in_another_session(self):
+        prompt = "Explain this. " + PROMPT
+        self.assertIsNone(self.stop(prompt=prompt))
+        self.assertIsNone(self.call("PreToolUse", prompt, tool_input=dict(command="sleep 60")))
 
     def test_finishing_run_asks_once_for_unsent_work(self):
         finishing = '{"finishing": true}'
