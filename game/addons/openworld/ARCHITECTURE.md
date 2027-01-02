@@ -8,7 +8,8 @@ and saves. Networking itself is not part of the framework.
 | `core/` | Commands, entities and the tick. |
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
-| any other | Gameplay, such as movement or combat. |
+| `movement/` | Walking, jumping and the states of a character. |
+| any other | More gameplay, such as combat. |
 
 1. **Commands are the only way in.** A `CommandSource` turns a player, an AI or
    a script into one `EntityCommand` per tick. Gameplay never reads `Input`.
@@ -41,3 +42,27 @@ It may be a child of the body that it moves. Then give it to the world:
 action that the project defines itself is left alone.
 
 To save with full precision, use `JSON.stringify(state, "", true, true)`.
+
+## Move a character
+
+A character is a `CharacterBody3D` with a collision shape and a
+`CharacterMotor` as its child. Use a shape with a flat bottom, such as a
+cylinder: a capsule gets stuck at steps. The origin of the body is at its feet.
+`MovementSettings` and `CameraSettings` are resources that can be saved as files
+and edited in the inspector.
+
+To add a way to move, such as climbing, extend `MovementState` and pass it to
+`motor.add_state`. The motor runs one state per tick:
+
+- A state starts when `_can_start` returns true and its `_priority` is higher
+  than that of the current state. Ground and air have priority 0.
+- It ends when `_step` returns false. Then the best state that can start
+  follows.
+- In `_step`, set `motor.velocity` and call `motor.move`, or use helpers such as
+  `motor.steer` and `motor.fall`.
+- `motor.just_pressed` tells a press from a held button. Call `motor.use_jump`
+  if the state reacts to the jump button itself.
+- Everything it remembers between ticks belongs into `_export_state`.
+
+Add the same states before restoring a saved game.
+`OrbitCamera` follows a character and gives its view to the command source.
