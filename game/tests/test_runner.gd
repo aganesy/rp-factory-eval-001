@@ -59,6 +59,14 @@ func test_test_that_never_ends_fails() -> void:
 	check("did not end" in result["output"], result["output"])
 
 
+func test_test_that_ends_the_game_fails() -> void:
+	var result: Dictionary = _run_tests(TEST
+			+ "func test_quits() -> void:\n\tequal(1, 1)\n\ttree.quit()\n\tawait ticks(2)\n\n\n"
+			+ "func test_skipped() -> void:\n\tequal(1, 1)\n")
+	equal(result["code"], 1)
+	check("test_quits" in result["output"] and "ended the run" in result["output"], result["output"])
+
+
 func test_parse_error_fails() -> void:
 	equal(_run_tests(TEST + "func test_broken() -> void:\n\tequal(1, \n")["code"], 1)
 
