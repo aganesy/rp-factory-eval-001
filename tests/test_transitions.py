@@ -98,7 +98,9 @@ class Transitions(Cases):
         self.assertEqual(self.labels(github, 7), {"slot:2", pr.WORK})
 
     def test_rework_of_a_busy_slot_leaves_the_draft_unclaimed(self):
-        github = GitHub(pull(7, "slot:2", pr.REVIEW, draft=False), pull(8, "slot:2", pr.WORK), pull(9, "slot:2", pr.WORK))
+        # A session that ends within PF ready leaves the label on a Ready PR.
+        github = GitHub(pull(7, "slot:2", pr.REVIEW, pr.WORK, draft=False),
+                        pull(8, "slot:2", pr.WORK), pull(9, "slot:2", pr.WORK))
         self.assertFalse(github.rework(7, 2, SHA)["claimed"])
         self.assertEqual(self.labels(github, 7), {"slot:2"})
 
