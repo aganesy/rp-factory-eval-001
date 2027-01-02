@@ -21,7 +21,7 @@ class FakeGitHub:
         self.pull = dict(state="open", draft=True, user=dict(login=self.me), base=dict(ref=self.base), changed_files=0,
                          head=dict(ref=sessions.BRANCH, sha="a" * 40, repo=dict(full_name=self.repo)),
                          body=sessions.body(data))
-        self.comments = []
+        self.comments, self.drafts = [], []
 
     def api(self, suffix, method="GET", payload=None):
         assert suffix == "/pulls/3", suffix
@@ -31,6 +31,9 @@ class FakeGitHub:
 
     def coordination(self, n):
         return self.api(f"/pulls/{n}")
+
+    def opens(self):
+        return self.drafts
 
     def comment(self, n, text):
         self.comments.append(dict(id=len(self.comments) + 1, body=text))
@@ -123,6 +126,41 @@ class Control(unittest.TestCase):
             with self.subTest(changed=changed[-60:]):
                 self.github.pull["body"] = changed
                 self.refused("unexpected run configuration", ticket(1))
+
+    def test_automatic_activation_waits_for_unsent_work(self):
+        self.join(1, 2)
+        modes = [ticket(1) + "=acceptEdits", ticket(2) + "=default"]
+        # An earlier worker of slot 1 may still hold changes. A Draft that nobody works on holds none.
+        self.github.drafts = [dict(labels=[dict(name=x) for x in names])
+                              for names in (("working", "slot:1"), ("slot:2",))]
+        result = self.control(activate_joined=True, worker_mode=modes)
+        self.assertEqual((result["active"], result["confirm_exit"], result["inactive"]), ([2], [1], [1]))
+        self.assertEqual(self.control(activate=[1, 2], worker_mode=modes)["active"], [1, 2])
+
+    def test_automatic_activation_leaves_unverified_modes_out(self):
+        self.join(1, 2)
+        result = self.control(activate_joined=True, worker_mode=[ticket(1) + "=acceptEdits", ticket(2) + "=auto"])
+        self.assertEqual((result["active"], result["mode_pending"]), ([1], [2]))
+
+    def test_mode_report_counts_only_for_its_exact_worker(self):
+        self.start()
+        self.control(retire=1, stopped=True)
+        token = "e" * 24
+        self.github.launch(1, 2, token)
+        sessions.check_in(self.github, ticket(1, 2, token), join=True)
+        for worker in (ticket(1, 1, token), ticket(1, 2, TOKENS[2]), ticket(1), "4" + ticket(1, 2, token)[1:]):
+            with self.subTest(worker=worker), self.assertRaisesRegex(ValueError, "one current joined ticket"):
+                self.control(activate=[1, 2], worker_mode=[worker + "=acceptEdits"])
+        self.assertEqual(self.control()["active"], [2])
+        self.assertEqual(self.control(activate=[1, 2], worker_mode=[ticket(1, 2, token) + "=acceptEdits"])["active"], [1, 2])
+
+    def test_auto_mode_is_requested_once_per_run(self):
+        self.assertTrue(self.control(approval_required=ticket(1))["ask_for_auto"])
+        for slot in (1, 2):
+            self.assertFalse(self.control(approval_required=ticket(slot))["ask_for_auto"])
+        self.join(1)
+        with self.assertRaisesRegex(ValueError, "expected a pending"):
+            self.control(approval_required=ticket(1))
 
 
 if __name__ == "__main__":
