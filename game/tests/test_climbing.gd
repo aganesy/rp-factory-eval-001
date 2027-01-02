@@ -124,6 +124,36 @@ func test_stops_at_the_side_and_turns_into_a_corner() -> void:
 	near(absf(motor.heading), PI / 2, 0.01, "faces the other wall")
 
 
+func test_goes_around_a_round_wall_without_leaving_it() -> void:
+	var column: StaticBody3D = StaticBody3D.new()
+	var holder: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 1.5
+	shape.height = 8.0
+	holder.shape = shape
+	column.add_child(holder)
+	add(column)
+	column.global_position = Vector3(10, 4, 0)
+	motor.body().global_position = Vector3(10, 0, 1.95)
+	await play(60, TO_WALL)
+	equal(motor.state, &"climb")
+	var turned: float = 0.0
+	var last: float = PI / 2.0
+	var farthest: float = 0.0
+	for i: int in 900:
+		var away: Vector3 = motor.body().global_position - column.global_position
+		var angle: float = atan2(away.z, away.x)
+		# To the right along the wall.
+		await play(1, Vector2(away.z, -away.x).normalized())
+		if motor.state != &"climb":
+			break
+		turned += absf(angle_difference(last, angle))
+		last = angle
+		farthest = maxf(farthest, Vector2(away.x, away.z).length())
+	check(turned > TAU, "lost the wall after %d degrees in %s" % [rad_to_deg(turned), motor.state])
+	check(farthest < 1.5 + 0.35 + 0.1, "%.2f m from the middle" % farthest)
+
+
 func test_low_wall_is_climbed_over() -> void:
 	wall.position.y = -1.1
 	await play(40, TO_WALL)

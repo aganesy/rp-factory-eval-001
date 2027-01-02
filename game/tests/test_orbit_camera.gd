@@ -71,6 +71,66 @@ func test_stick_turns_the_view_and_can_be_inverted() -> void:
 	check(camera.look.y < before.y, "inverted")
 
 
+func test_turning_and_following_do_not_depend_on_the_frame_rate() -> void:
+	var results: Array[Vector2] = []
+	for frames: int in [6, 60]:
+		var target: Node3D = add(Node3D.new()) as Node3D
+		var camera: OrbitCamera = make(target)
+		await ticks(3)
+		camera.set_process(false)
+		target.global_position.x = 4.0
+		target.reset_physics_interpolation()
+		Input.action_press(&"look_right")
+		for i: int in frames:
+			camera._process(0.2 / frames)
+		Input.action_release(&"look_right")
+		results.append(Vector2(camera.look.x, camera.global_position.x))
+	check(results[0].x < -0.1 and results[0].y > 0.5 and results[0].y < 3.99, "nothing to compare: %s" % results[0])
+	near(results[0].distance_to(results[1]), 0.0, 0.001, "%s and %s" % results)
+
+
+func test_mouse_does_not_turn_the_view_while_it_is_free() -> void:
+	# A game without a display cannot capture the mouse, so the other case needs a window.
+	var camera: OrbitCamera = make(add(Node3D.new()) as Node3D)
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.screen_relative = Vector2(100, 0)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	camera._unhandled_input(motion)
+	equal(camera.look.x, 0.0)
+
+
+func test_new_target_is_shown_at_once() -> void:
+	var camera: OrbitCamera = make(add(Node3D.new()) as Node3D)
+	await ticks(3)
+	var other: Node3D = add(Node3D.new()) as Node3D
+	other.position = Vector3(50, 0, 0)
+	other.reset_physics_interpolation()
+	camera.target = other
+	camera._process(0.001)
+	near(camera.global_position.x, 50.0)
+
+
+func test_changed_settings_apply() -> void:
+	var wall: DemoBlock = DemoBlock.new()
+	wall.size = Vector3(20, 20, 1)
+	wall.position = Vector3(0, 0, 2.5)
+	wall.collision_layer = 2
+	add(wall)
+	var camera: OrbitCamera = make(add(Node3D.new()) as Node3D)
+	camera.turn(Vector2(0, 0.0 - camera.look.y))
+	camera.settings = camera.settings.duplicate() as CameraSettings
+	camera.settings.field_of_view = 50.0
+	camera.settings.collision_mask = 1
+	camera.apply_settings()
+	await ticks(5)
+	equal(camera.camera().fov, 50.0)
+	check(camera.camera().global_position.z > 3.0, "a wall on another layer stops it")
+	camera.settings.collision_mask = 2
+	camera.apply_settings()
+	await ticks(5)
+	check(camera.camera().global_position.z < 2.0, "the wall does not stop it")
+
+
 func test_look_has_keyboard_and_gamepad_bindings() -> void:
 	PlayerCommandSource.add_missing_actions()
 	for action: StringName in [&"look_left", &"look_right", &"look_up", &"look_down"]:
