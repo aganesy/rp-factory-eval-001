@@ -250,6 +250,29 @@ func test_loading_at_any_tick_continues_the_same_way() -> void:
 	near(height(), 8.0, 0.03, "arrived on top")
 
 
+func test_hero_climbs_the_tower_of_the_demo() -> void:
+	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
+	await ticks(2)
+	var hero: CharacterBody3D = main.get_node("Hero")
+	var station: Node3D = main.get_node("Climbing")
+	hero.global_position = station.global_position + Vector3(0, 0, 1)
+	hero.reset_physics_interpolation()
+	var commands: Array[EntityCommand] = []
+	for i: int in 420:
+		commands.append(EntityCommand.create(TO_WALL))
+	var demo_world: SimWorld = main.get_node("World")
+	demo_world.set_source(&"hero", ScriptedCommandSource.new(commands, demo_world.tick))
+	var bar: StaminaBar = station.get_node("Hud/Stamina")
+	await ticks(60)
+	check(bar.visible and bar.value < bar.max_value, "no stamina shown")
+	for i: int in 360:
+		if hero.global_position.y > 7.9:
+			break
+		await ticks(1)
+	await ticks(20)
+	near(hero.global_position.y, 8.0, 0.05, "hero at %s" % hero.global_position)
+
+
 func spawn(id: StringName, where: Vector3) -> CharacterMotor:
 	var body: CharacterBody3D = CharacterBody3D.new()
 	var holder: CollisionShape3D = CollisionShape3D.new()
