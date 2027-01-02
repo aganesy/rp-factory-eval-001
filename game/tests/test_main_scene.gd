@@ -50,6 +50,16 @@ func test_help_shows_controls_and_every_station() -> void:
 			check(line in text, line)
 
 
+func test_help_leaves_the_middle_of_the_screen_free_with_twice_the_features() -> void:
+	var help: Label = main.get_node("Help/Text") as Label
+	help.text += "\n" + help.text.get_slice("FEATURES SO FAR", 1)
+	await ticks(2)
+	var screen: Vector2 = Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"),
+			ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var area: Rect2 = help.get_global_rect()
+	check(area.end.x < screen.x * 0.4 and area.end.y < screen.y, "text covers %s" % area)
+
+
 func test_stations_stay_in_their_own_area_and_leave_the_start_free() -> void:
 	var half: float = DemoStation.SIZE * 0.5
 	for station: DemoStation in main.get("stations"):
