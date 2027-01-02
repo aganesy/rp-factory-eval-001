@@ -302,6 +302,63 @@ func test_chest_opens_once_for_a_near_hero_after_its_guards() -> void:
 	equal(uses, [&"used"] as Array[StringName])
 
 
+func test_chest_says_what_it_needs_and_looks_open() -> void:
+	var chest: DemoChest = camp_chest()
+	var sign_text: Label3D = chest.get_node("Sign") as Label3D
+	var lid: Node3D = chest.get_node("Hinge") as Node3D
+	await ticks(2)
+	check(not sign_text.visible, "the sign shows from afar")
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 1.2)
+	await ticks(2)
+	check(sign_text.visible and "Defeat" in sign_text.text, sign_text.text)
+	defeat_guards(chest)
+	await ticks(2)
+	check(sign_text.visible and "open" in sign_text.text, sign_text.text)
+	equal(lid.rotation.x, 0.0)
+	await press(INTERACT)
+	check(not sign_text.visible and lid.rotation.x < -1.0, "the chest does not look open")
+
+
+func test_defeated_hero_cannot_open_a_chest() -> void:
+	var chest: DemoChest = camp_chest()
+	defeat_guards(chest)
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 1.2)
+	for place: int in game.party.members.size():
+		game.party.combat.lose_health(INF, &"", &"")
+		await ticks(2)
+	check(game.party.combat.is_defeated())
+	await press(INTERACT)
+	check(not chest.entity.is_used)
+
+
+func test_chest_is_saved_after_the_whole_tick() -> void:
+	var opened_in: Array[int] = []
+	var saved_in: Array[int] = []
+	game.goal.happened.connect(func(_event: StringName, _data: Dictionary) -> void: opened_in.append(game.world.tick))
+	game.saves.saved.connect(func(_slot: String) -> void: saved_in.append(game.world.tick))
+	var chest: DemoChest = camp_chest()
+	defeat_guards(chest)
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 1.2)
+	await ticks(2)
+	await press(INTERACT)
+	equal([opened_in.size(), saved_in.size()], [1, 1])
+	equal(saved_in[0], opened_in[0] + 1, "the save holds only a part of the tick")
+
+
+func test_enemies_of_a_chunk_show_their_warning_and_their_damage() -> void:
+	var enemy: Fighter = camp_chest().entity.guards[0].fighter
+	var areas: Array[Node] = enemy.body().find_children("*", "AttackArea", true, false)
+	equal(areas.size(), 1)
+	game.hero.global_position = enemy.body().global_position + Vector3(0, 0, 2)
+	await until(func() -> bool: return enemy.combat.is_warning(), 10.0)
+	await ticks(1)
+	check(areas.size() == 1 and (areas[0] as Node3D).visible, "the player sees no warning")
+	var numbers: Node = game.get_node("DamageNumbers")
+	var before: int = numbers.get_child_count()
+	enemy.combat.lose_health(50.0, &"", &"")
+	equal(numbers.get_child_count(), before + 1)
+
+
 func test_hero_that_falls_into_the_sea_or_is_defeated_returns() -> void:
 	var start_place: Vector3 = game.hero.global_position
 	game.hero.global_position = Vector3(0, 0, 130)
@@ -326,6 +383,16 @@ func start() -> void:
 	bot = Bot.new()
 	game.world.set_source(game.party.id, bot)
 	await ticks(5)
+
+
+func camp_chest() -> DemoChest:
+	game.streamer.ensure_ground(Vector3(-96, 0, 0))
+	return game.streamer.find_chunk(Vector2i(-2, 0)).get_node("Chest") as DemoChest
+
+
+func defeat_guards(chest: DemoChest) -> void:
+	for guard: SpawnPoint in chest.entity.guards:
+		guard.fighter.combat.lose_health(INF, &"", &"")
 
 
 func walk(to: Vector3, seconds: float) -> void:
