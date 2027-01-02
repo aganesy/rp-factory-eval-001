@@ -21,6 +21,7 @@ class Worker(pr.Factory):
     def __init__(self):
         self.repo, self.base, self.active, self.ticket, self.early = "example/project", "main", (1, 2, 3, 4, 5), None, {}
         self.names, self.draft_state, self.records, self.lose = {pr.MARK, "P2", "slot:2", pr.WORK}, True, [], None
+        self.dispatched = []
 
     def get(self, n):
         sha = pr.git("ls-remote", "origin", "refs/heads/" + BRANCH).split()[0]
@@ -47,6 +48,11 @@ class Worker(pr.Factory):
 
     def labels(self, n, add=(), remove=()):
         self.names = (self.names | set(add)) - set(remove)
+
+    def dispatch(self, n, sha):
+        """Standard CI needs the label, a PR that is no Draft and the pushed commit."""
+        self.dispatched.append((n, sha, pr.DISPATCH in self.names, self.draft_state, self.get(n)["head"]["sha"]))
+        return dict(ci="dispatch requested")
 
     def set_draft(self, n, draft):
         self.draft_state = draft
@@ -93,8 +99,8 @@ class Worktree(unittest.TestCase):
         (self.folder / "app.py").write_text("2\n")
         return self.commit(self.folder)
 
-    def ready(self, sha=None, tests=PASS, folder=None):
-        return self.worker.ready(7, 2, sha or self.claim, folder or self.folder, tests, False)
+    def ready(self, sha=None, tests=PASS, folder=None, dispatch=False):
+        return self.worker.ready(7, 2, sha or self.claim, folder or self.folder, tests, dispatch)
 
     def refused(self, message, **options):
         with self.assertRaisesRegex(pr.Error, message):
@@ -114,13 +120,24 @@ class Ready(Worktree):
         self.assertEqual(self.worker.names, {pr.MARK, "P2", "slot:2", pr.REVIEW})
         self.assertEqual(self.worker.records, [f"tests {sha}"])
 
+    def test_checks_start_once_the_tested_commit_is_ready(self):
+        sha = self.change()
+        self.assertEqual(self.ready(dispatch=True), dict(ci="dispatch requested"))
+        self.assertEqual(self.worker.dispatched, [(7, sha, True, False, sha)])
+        self.assertEqual(self.worker.names, {pr.MARK, "P2", "slot:2", pr.REVIEW, pr.DISPATCH})
+
+    def test_project_with_its_own_ci_gets_no_dispatch(self):
+        self.change()
+        self.assertIn("not dispatched", self.ready()["ci"])
+        self.assertEqual(self.worker.dispatched, [])
+
     def test_failed_test_keeps_the_draft(self):
         self.change()
         self.refused("local test failed", tests=[*PASS, ["sh", "-c", "exit 1"]])
 
     def test_missing_or_broad_tests_are_refused(self):
         self.change()
-        for tests in ([], "pytest", [[]], ["pytest"]):
+        for tests in ([], "pytest", [[]], ["pytest"], [["sh", 1]]):
             with self.subTest(tests=tests):
                 self.refused("supply affected|argv array", tests=tests)
         (self.folder / "test_app.py").write_text("")
@@ -138,6 +155,10 @@ class Ready(Worktree):
     def test_change_made_by_the_tests_is_refused(self):
         self.change()
         self.refused("worktree changed during tests", tests=[["sh", "-c", "echo 3 > app.py"]])
+        self.git(self.folder, "checkout", "-q", "--", ".")
+        # A clean folder does not prove that the tested commit is still the one to push.
+        self.refused("worktree changed during tests", tests=[
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "By a test"]])
 
     def test_only_the_root_of_a_worktree_with_the_claim_is_accepted(self):
         self.change()
