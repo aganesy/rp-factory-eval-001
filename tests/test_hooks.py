@@ -47,6 +47,27 @@ class Hooks(unittest.TestCase):
         self.assertEqual(decision["permissionDecision"], "deny")
         self.assertIsNone(self.call("PreToolUse", tool_input=dict(command="sleep 60", run_in_background=True)))
 
+    def test_full_suite_is_refused_through_the_hook(self):
+        def command(text, **options):
+            tracked = subprocess.CompletedProcess([], 0, "\n".join(Limits.FILES), "")
+            with patch.object(guard.subprocess, "run", return_value=tracked):
+                return self.call("PreToolUse", tool_input=dict(command=text, **options))
+        for options in ({}, dict(run_in_background=True)):
+            with self.subTest(options):
+                decision = command("pytest", **options)["hookSpecificOutput"]
+                self.assertEqual(decision["permissionDecision"], "deny")
+                self.assertIn(limits.ADVICE, decision["permissionDecisionReason"])
+        self.assertIsNone(command("pytest tests/test_1.py"))
+
+    def test_very_large_output_is_refused_through_the_hook(self):
+        with tempfile.NamedTemporaryFile() as large:
+            large.write(b"x" * 40_001)
+            large.flush()
+            decision = self.call("PreToolUse", tool_input=dict(command=f"cat {large.name}"))["hookSpecificOutput"]
+            self.assertEqual(decision["permissionDecision"], "deny")
+            self.assertIn("cat would print", decision["permissionDecisionReason"])
+            self.assertIsNone(self.call("PreToolUse", tool_input=dict(command=f"cat {large.name} | wc -c")))
+
     def test_open_run_sends_an_idle_worker_back(self):
         self.assertEqual(self.stop()["reason"], guard.CONTINUE)
         self.assertEqual(self.stop(stop_hook_active=True)["reason"], guard.CONTINUE)
