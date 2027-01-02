@@ -40,6 +40,12 @@ class Queue(unittest.TestCase):
         self.assertEqual(set(actions(prs)), {4, 5})
         # A P3 Draft in progress uses one of the two lanes, even in an absent slot.
         self.assertEqual(len(actions([*prs, pull(6, "slot:7", "P3", "working")])), 1)
+        # A Draft on hold does not.
+        self.assertEqual(len(actions([*prs, pull(6, "slot:7", "P3", "working", pr.BLOCK)])), 2)
+
+    def test_ready_prs_do_not_count_as_load(self):
+        prs = [pull(1, "slot:1", "P0", draft=False), pull(2, "slot:2", "P3")]
+        self.assertEqual(pr.load_slot(prs, (1, 2)), 1)
 
     def test_second_draft_needs_running_tests_for_the_first(self):
         prs = [pull(1, "slot:1", "P2", "working"), pull(2, "slot:1", "P1")]
@@ -75,6 +81,11 @@ class Followup(unittest.TestCase):
         reviews = [pull(10 + n, f"slot:{n}", "P2", "review:pending", draft=False) for n in range(1, 6)]
         kinds = [kind for kind, _ in actions(jobs + reviews).values()]
         self.assertEqual((kinds.count("implement"), kinds.count("review")), (3, 2))
+
+    def test_minor_work_yields_to_reviews(self):
+        prs = [pull(5, "slot:5", "P3"), pull(6, "slot:4", "P2", "review:pending", draft=False)]
+        self.assertEqual(actions(prs), {5: ("review", 6)})
+        self.assertEqual(actions(prs[:1]), {5: ("implement", 5)})
 
 
 if __name__ == "__main__":
