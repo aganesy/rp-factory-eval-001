@@ -239,6 +239,7 @@ with the player and the party, and the chunks that have been present:
   system claims is kept for the next save. Call `start_new_game` to forget it.
 - `save` refuses to replace a damaged or newer save. Ask the player, then pass
   `true`. The previous good save stays as a backup: `load_slot("slot1", true)`.
+  If only the file of the slot is missing, the backup takes its place.
 - Connect a checkpoint to `autosave`, which has a slot of its own.
 - Files hold JSON only. Loading one never creates a script or an object.
 

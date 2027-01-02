@@ -55,6 +55,7 @@ func save(slot: String, replace: bool = false) -> Result:
 	error = ""
 	if not _is_slot(slot):
 		return _fail(Result.FAILED, "'%s' is no name for a slot" % slot)
+	_recover(slot)
 	var previous: Dictionary = _examine(_path(slot))
 	if previous["result"] in [Result.DAMAGED, Result.NEWER] and not replace:
 		return _fail(previous["result"], "the slot holds a save that cannot be read: " + previous["error"])
@@ -90,6 +91,7 @@ func load_slot(slot: String, from_backup: bool = false) -> Result:
 	error = ""
 	if not _is_slot(slot):
 		return _fail(Result.MISSING, "'%s' is no name for a slot" % slot)
+	_recover(slot)
 	var file: Dictionary = _examine(_path(slot, from_backup))
 	if file["result"] != Result.OK:
 		return _fail(file["result"], file["error"])
@@ -129,7 +131,12 @@ func autosave() -> Result:
 
 func slots() -> PackedStringArray:
 	var found: PackedStringArray = []
-	for name: String in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray():
+	if not DirAccess.dir_exists_absolute(folder):
+		return found
+	for name: String in DirAccess.get_files_at(folder):
+		if _is_slot(name.get_slice(".", 0)):
+			_recover(name.get_slice(".", 0))
+	for name: String in DirAccess.get_files_at(folder):
 		if name.get_extension() == "save":
 			found.append(name.get_basename())
 	return found
@@ -137,14 +144,32 @@ func slots() -> PackedStringArray:
 
 ## Says whether a slot can be loaded, without loading it.
 func inspect(slot: String, backup: bool = false) -> Result:
-	return _examine(_path(slot, backup))["result"] if _is_slot(slot) else Result.MISSING
+	if not _is_slot(slot):
+		return Result.MISSING
+	_recover(slot)
+	return _examine(_path(slot, backup))["result"]
 
 
 func delete(slot: String) -> void:
 	if _is_slot(slot):
-		for path: String in [_path(slot), _path(slot, true)]:
+		# The slot goes last. Without it, the others would bring it back.
+		for path: String in [_path(slot) + ".new", _path(slot, true), _path(slot)]:
 			if FileAccess.file_exists(path):
 				DirAccess.remove_absolute(path)
+
+
+## Brings back a slot whose file is gone, as an interruption can leave it: where a rename cannot replace
+## a file, the old one is removed first. Then the new one is complete, or else the backup is the last save.
+func _recover(slot: String) -> void:
+	if FileAccess.file_exists(_path(slot)):
+		return
+	var fresh: String = _path(slot) + ".new"
+	if _read(fresh)["result"] == Result.OK:
+		DirAccess.rename_absolute(fresh, _path(slot))
+	elif _read(_path(slot, true))["result"] in [Result.OK, Result.NEWER]:
+		var copy: String = _path(slot) + ".copy"
+		if DirAccess.copy_absolute(_path(slot, true), copy) == OK:
+			DirAccess.rename_absolute(copy, _path(slot))
 
 
 ## Reads a file and compares its sections with the systems of this game.
