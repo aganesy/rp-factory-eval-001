@@ -47,6 +47,7 @@ func open() -> void:
 
 func close() -> void:
 	hide()
+	adventure.controls.ignore_pressed()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -60,7 +61,10 @@ func _ask(asks: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	var button: InputEventJoypadButton = event as InputEventJoypadButton
-	if (key and key.pressed and not key.echo and key.keycode == KEY_ESCAPE) \
+	if visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+	elif (key and key.pressed and not key.echo and key.keycode == KEY_ESCAPE) \
 			or (button and button.pressed and button.button_index == JOY_BUTTON_START):
 		get_viewport().set_input_as_handled()
 		if visible:
