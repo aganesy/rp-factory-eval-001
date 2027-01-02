@@ -31,6 +31,7 @@ var _down: int = 0
 func _ready() -> void:
 	_start = hero.position
 	var source: PlayerCommandSource = PlayerCommandSource.new()
+	source.ignore_pressed()
 	world.register(motor(), source)
 	arena.add(motor().combat)
 	camera.source = source
