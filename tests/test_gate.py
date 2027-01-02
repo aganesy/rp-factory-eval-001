@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs
 
 import pr
 
@@ -26,15 +27,21 @@ class FakeGitHub(pr.Factory):
 
     def api(self, suffix, method="GET", payload=None):
         assert method == "GET", "the gate must not write"
-        path = suffix.split("?")[0]
+        path, _, query = suffix.partition("?")
+        query = parse_qs(query)
+        size = int(query["per_page"][0])
+        start = (int(query["page"][0]) - 1) * size
+
+        def page(items):
+            return list(items)[start:start + size]
         if path == "/actions/runs":
-            return dict(workflow_runs=list(self.runs))
+            return dict(workflow_runs=page(self.runs))
         if path.startswith("/actions/runs/") and path.endswith("/jobs"):
-            return dict(jobs=list(self.jobs))
+            return dict(jobs=page(self.jobs))
         if path == f"/commits/{SHA}/check-runs":
-            return dict(check_runs=list(self.checks))
+            return dict(check_runs=page(self.checks))
         if path == f"/commits/{SHA}/status":
-            return dict(statuses=list(self.statuses))
+            return dict(statuses=page(self.statuses))
         raise AssertionError(f"unexpected read {suffix}")
 
 
@@ -54,6 +61,10 @@ def workflow(conclusion="success", at=AFTER, number=10, sha=SHA, event="pull_req
 
 def job(conclusion="success", sha=SHA):
     return dict(run_id=10, head_sha=sha, status="completed", conclusion=conclusion)
+
+
+def external(conclusion="success", number=1, name="scan"):
+    return dict(id=number, app=dict(slug="external"), name=name, status="completed", conclusion=conclusion)
 
 
 class Gate(unittest.TestCase):
@@ -76,14 +87,34 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.verdict(statuses=[status(), status("pending", context="lint")]), "pending")
         self.assertEqual(self.verdict(runs=[workflow("failure")], statuses=[status()]), "failed")
         self.assertEqual(self.verdict(runs=[workflow(None, state="in_progress")], statuses=[status()]), "pending")
-        external = dict(id=1, app=dict(slug="external"), name="scan", status="completed", conclusion="failure")
-        self.assertEqual(self.verdict(checks=[external], statuses=[status()]), "failed")
+        self.assertEqual(self.verdict(checks=[external("failure")], statuses=[status()]), "failed")
 
     def test_latest_run_of_a_workflow_counts(self):
         reads = dict(jobs=[job()])
         old, new = workflow("failure", number=9), workflow()
         self.assertEqual(self.verdict(runs=[old, new], **reads), "green")
         self.assertEqual(self.verdict(runs=[workflow(number=9), workflow("failure")], **reads), "failed")
+
+    def test_newest_result_counts_in_any_listing_order(self):
+        # GitHub lists the newest run first. The gate must compare IDs, not positions.
+        for conclusion, verdict in (("failure", "failed"), ("success", "green")):
+            other = "success" if conclusion == "failure" else "failure"
+            runs = [workflow(conclusion, number=10), workflow(other, number=9)]
+            checks = [external(conclusion, number=10), external(other, number=9)]
+            for turn in (1, -1):
+                with self.subTest(newest=conclusion, turn=turn):
+                    self.assertEqual(self.verdict(runs=runs[::turn], jobs=[job()]), verdict)
+                    self.assertEqual(self.verdict(checks=checks[::turn], statuses=[status()]), verdict)
+
+    def test_results_after_a_full_page_count(self):
+        passed = [status()]
+        runs = [dict(workflow(number=i + 100), workflow_id=i) for i in range(100)]
+        self.assertEqual(self.verdict(runs=runs + [dict(workflow("failure"), workflow_id=100)], statuses=passed), "failed")
+        checks = [external(number=i + 1, name=f"scan {i}") for i in range(100)]
+        self.assertEqual(self.verdict(checks=checks + [external("failure", number=101)], statuses=passed), "failed")
+        statuses = [status(context=f"scan {i}") for i in range(100)]
+        self.assertEqual(self.verdict(statuses=statuses + [status("failure", context="last")]), "failed")
+        self.assertEqual(self.verdict(pr.DISPATCH, statuses=statuses + passed), "green")
 
     def test_project_workflow_needs_a_successful_job_on_this_head_since_ready(self):
         self.assertEqual(self.verdict(runs=[workflow()], jobs=[job()]), "green")
