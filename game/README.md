@@ -24,6 +24,10 @@ Each feature has its own area, a scene in `demo/stations/`. To add one, put
 and fill in its title and description. The game finds it by itself, so no other
 file changes.
 
+The gate of the last area leads to a small game on a streamed map, in
+`demo/adventure/`. To make a game of your own, read the
+[guide](addons/openworld/GUIDE.md).
+
 `godot.sh` verifies the download with the checksum in the script and keeps it
 in `~/.cache/openworld-godot`. Set `GODOT_CACHE` to use another folder. To move
 to a new version, change `version` and `sha512` together.

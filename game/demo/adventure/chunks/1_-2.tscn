@@ -1,0 +1,63 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://demo/block.gd" id="block"]
+[ext_resource type="PackedScene" path="res://demo/adventure/chest.tscn" id="chest"]
+[ext_resource type="Script" path="res://addons/openworld/enemies/spawn_point.gd" id="spawn"]
+[ext_resource type="PackedScene" path="res://demo/enemies/brute.tscn" id="brute"]
+[ext_resource type="PackedScene" path="res://demo/enemies/slinger.tscn" id="slinger"]
+
+[node name="Chunk" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, -2, 0)
+script = ExtResource("block")
+size = Vector3(48, 4, 48)
+color = Color(0.43, 0.55, 0.39, 1)
+
+[node name="Plateau" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, 3, 0)
+script = ExtResource("block")
+size = Vector3(36, 6, 36)
+color = Color(0.55, 0.53, 0.5, 1)
+
+[node name="First" type="Marker3D" parent="."]
+transform = Transform3D(-1.0, 0, -0.0, 0, 1, 0, 0.0, 0, -1.0, -4, 6, -4)
+
+[node name="Spawn" type="Node" parent="First"]
+script = ExtResource("spawn")
+id = &"high_camp_1"
+enemy = ExtResource("brute")
+respawn_time = 120.0
+
+[node name="Second" type="Marker3D" parent="."]
+transform = Transform3D(-1.0, 0, -0.0, 0, 1, 0, 0.0, 0, -1.0, 5, 6, -2)
+
+[node name="Spawn" type="Node" parent="Second"]
+script = ExtResource("spawn")
+id = &"high_camp_2"
+enemy = ExtResource("brute")
+respawn_time = 120.0
+
+[node name="Third" type="Marker3D" parent="."]
+transform = Transform3D(-1.0, 0, -0.0, 0, 1, 0, 0.0, 0, -1.0, 0, 6, -10)
+
+[node name="Spawn" type="Node" parent="Third"]
+script = ExtResource("spawn")
+id = &"high_camp_3"
+enemy = ExtResource("slinger")
+respawn_time = 120.0
+
+[node name="Ruin" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -9, 7.25, -9)
+script = ExtResource("block")
+size = Vector3(0.8, 2.5, 9)
+color = Color(0.68, 0.66, 0.6, 1)
+
+[node name="Chest" parent="." instance=ExtResource("chest")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, 6, -14)
+
+[node name="Entity" parent="Chest" index="0" node_paths=PackedStringArray("guards")]
+id = &"high_chest"
+guards = [NodePath("../../First/Spawn"), NodePath("../../Second/Spawn"), NodePath("../../Third/Spawn")]
+
+[editable path="Chest"]
