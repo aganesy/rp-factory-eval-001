@@ -11,6 +11,8 @@ extends Resource
 ## Centre of the hit area, seen from the feet of the fighter. Forward is -z.
 @export var hit_offset: Vector3 = Vector3(0.0, 1.0, -1.2)
 @export_range(0.05, 50.0) var hit_radius: float = 1.0
+## Makes the hit area this much longer toward the front, such as for a shot or a spear. Walls do not stop it.
+@export_range(0.0, 100.0) var hit_length: float = 0.0
 @export var hits_own_team: bool = false
 ## Time from the start until the attack can be used again. Normal attacks have none.
 @export_range(0.0, 600.0) var cooldown: float = 0.0
