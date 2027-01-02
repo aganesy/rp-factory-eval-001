@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[sub_resource type="StandardMaterial3D" id="cloth"]
+albedo_color = Color(0.25, 0.55, 0.85, 1)
+
+[sub_resource type="CapsuleMesh" id="figure"]
+material = SubResource("cloth")
+radius = 0.35
+height = 1.8
+
+[sub_resource type="BoxMesh" id="nose"]
+size = Vector3(0.18, 0.12, 0.3)
+
+[node name="Azure" type="Node3D"]
+
+[node name="Figure" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("figure")
+
+[node name="Nose" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.4)
+mesh = SubResource("nose")

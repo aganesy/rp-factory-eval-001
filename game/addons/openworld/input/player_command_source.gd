@@ -10,6 +10,10 @@ const ACTIONS: Dictionary[StringName, int] = {
 	&"burst": EntityCommand.Action.BURST,
 	&"interact": EntityCommand.Action.INTERACT,
 	&"dodge": EntityCommand.Action.DODGE,
+	&"switch_1": EntityCommand.Action.SWITCH_1,
+	&"switch_2": EntityCommand.Action.SWITCH_2,
+	&"switch_3": EntityCommand.Action.SWITCH_3,
+	&"switch_4": EntityCommand.Action.SWITCH_4,
 }
 const KEYS: Dictionary[StringName, Key] = {
 	&"move_left": KEY_A,
@@ -21,6 +25,10 @@ const KEYS: Dictionary[StringName, Key] = {
 	&"skill": KEY_E,
 	&"burst": KEY_Q,
 	&"interact": KEY_F,
+	&"switch_1": KEY_1,
+	&"switch_2": KEY_2,
+	&"switch_3": KEY_3,
+	&"switch_4": KEY_4,
 	&"look_left": KEY_LEFT,
 	&"look_right": KEY_RIGHT,
 	&"look_up": KEY_UP,
@@ -34,6 +42,10 @@ const PAD: Dictionary[StringName, JoyButton] = {
 	&"skill": JOY_BUTTON_LEFT_SHOULDER,
 	&"burst": JOY_BUTTON_Y,
 	&"interact": JOY_BUTTON_B,
+	&"switch_1": JOY_BUTTON_DPAD_UP,
+	&"switch_2": JOY_BUTTON_DPAD_RIGHT,
+	&"switch_3": JOY_BUTTON_DPAD_DOWN,
+	&"switch_4": JOY_BUTTON_DPAD_LEFT,
 	&"dodge": JOY_BUTTON_LEFT_STICK,
 }
 const STICK: Dictionary[StringName, Vector2i] = {
