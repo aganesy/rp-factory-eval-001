@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -60,6 +61,14 @@ class Prepare(unittest.TestCase):
                 self.prepare(commands)
             self.assertFalse(self.folder.exists())
 
+    def test_files_are_not_written_through_a_link(self):
+        with tempfile.TemporaryDirectory() as other:
+            shutil.rmtree(self.root / ".github/pr-factory")
+            (self.root / ".github/pr-factory").symlink_to(other)
+            with self.assertRaisesRegex(ValueError, "unsafe setup file path"):
+                self.prepare(COMMANDS)
+            self.assertEqual(os.listdir(other), [])
+
     def test_earlier_setup_work_is_not_replaced(self):
         self.prepare(COMMANDS)
         base = self.git("rev-parse", "HEAD")
@@ -70,13 +79,16 @@ class Prepare(unittest.TestCase):
 class FakeGitHub:
     base, repo, me = "main", "example/project", "operator"
 
-    def __init__(self, tip=BASE, pulls=()):
+    def __init__(self, tip=BASE, pulls=(), files=(), remote=None):
         self.tip, self.pulls, self.created = tip, {p["number"]: p for p in pulls}, 0
+        self.files, self.remote = files, remote  # `remote` is the tree and the parent of an existing setup branch.
 
     def by_branch(self, branch):
         return next((p for p in self.pulls.values() if p["head"]["ref"] == branch), None)
 
     def pages(self, suffix, **filters):
+        if suffix.endswith("/files"):
+            return [dict(filename=x) for x in self.files]
         return list(self.pulls.values())
 
     def managed(self, p, marked=True):
@@ -91,6 +103,8 @@ class FakeGitHub:
     def api(self, suffix, method="GET", payload=None):
         if suffix == "/commits/main":
             return dict(sha=self.tip)
+        if suffix == "/git/commits/" + "f" * 40:
+            return dict(tree=dict(sha=self.remote[0]), parents=[dict(sha=self.remote[1])])
         if (suffix, method) == ("/pulls", "POST"):
             self.created += 1
             self.pulls[5] = pull(5, payload["head"], payload["body"], payload["draft"])
@@ -118,6 +132,8 @@ class Publish(unittest.TestCase):
         def git(*args, cwd=None):
             if args[0] == "push":
                 self.pushed.append(args[-1])
+            if args[0] == "ls-remote" and github.remote:
+                return "f" * 40 + "\t" + args[-1]
             return "c" * 40 if args[0] == "commit-tree" else ""
 
         return setup_ci.publish(github, git, BASE, Path("."), self.REPORT, {**self.DECISION, **changes})
@@ -126,6 +142,7 @@ class Publish(unittest.TestCase):
         github = FakeGitHub()
         result = self.publish(github)
         self.assertTrue(result["draft"])
+        self.assertEqual({x["name"] for x in github.pulls[5]["labels"]}, {"pr-factory", "P1", "slot:1", "review:pending"})
         self.assertEqual(self.pushed, [f"{'c' * 40}:refs/heads/pr-factory/setup-{TREE[:16]}"])
         # Repeating the command after an interruption reuses the PR.
         self.assertEqual(self.publish(github)["pr"], result["pr"])
@@ -144,6 +161,40 @@ class Publish(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 self.publish(github)
             self.assertEqual((self.pushed, github.created), ([], 0))
+
+    def test_branch_of_an_interrupted_call_is_used_only_if_it_is_the_same_change(self):
+        github = FakeGitHub(remote=(TREE, BASE))
+        self.publish(github)
+        self.assertEqual((self.pushed, github.created), ([], 1))
+        for remote in (("d" * 40, BASE), (TREE, "d" * 40)):
+            github = FakeGitHub(remote=remote)
+            with self.subTest(remote), self.assertRaisesRegex(ValueError, "different changes"):
+                self.publish(github)
+            self.assertEqual((self.pushed, github.created), ([], 0))
+
+    def test_existing_pr_must_be_the_reviewed_draft(self):
+        ref = f"pr-factory/setup-{TREE[:16]}"
+        body = f"<!-- pr-factory deps= -->\n<!-- setup {BASE} {TREE} -->\n"
+        foreign = pull(4, ref, body)
+        foreign["user"] = dict(login="stranger")
+        for existing in (foreign, pull(4, ref, body, draft=False), pull(4, ref, body.replace(BASE, "d" * 40))):
+            with self.subTest(existing), self.assertRaisesRegex(ValueError, "inspect the existing setup PR"):
+                self.publish(FakeGitHub(pulls=[existing]))
+
+
+class Pending(unittest.TestCase):
+    def test_launch_waits_only_for_a_change_of_the_ci(self):
+        setup = pull(4, "pr-factory/setup-a")
+        for files, waits in (([setup_ci.HOST], False), ([setup_ci.HOST, ".github/workflows/ci.yml"], True)):
+            with self.subTest(files):
+                github = FakeGitHub(pulls=[setup], files=files)
+                self.assertEqual(bool(setup_ci.pending(github, launch=True)), waits)
+                self.assertTrue(setup_ci.pending(github))
+
+    def test_branch_of_a_fork_is_no_setup(self):
+        fork = pull(4, "pr-factory/setup-a")
+        fork["head"]["repo"] = dict(full_name="stranger/project")
+        self.assertEqual(setup_ci.pending(FakeGitHub(pulls=[fork, pull(6, "pr-factory/change")])), [])
 
 
 if __name__ == "__main__":
