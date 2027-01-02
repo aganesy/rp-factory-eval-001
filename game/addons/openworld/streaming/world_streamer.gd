@@ -219,7 +219,7 @@ func _add(key: Vector2i, scene: PackedScene) -> void:
 		var entity: SimEntity = found
 		var id: String = String(entity.id)
 		if states.has(id) and states[id] == null:
-			entity.free()
+			_body_or_entity(entity, chunk).free()
 			continue
 		if world and not world.register(entity):
 			continue  # SimWorld has reported the ID.
@@ -227,6 +227,12 @@ func _add(key: Vector2i, scene: PackedScene) -> void:
 		if states.has(id):
 			entity.restore_state(states[id])
 	chunk_loaded.emit(key, chunk)
+
+
+## The body that an entity moves is useless without it, and would stand there as an empty shell.
+static func _body_or_entity(entity: SimEntity, chunk: Node3D) -> Node:
+	var parent: Node = entity.get_parent()
+	return parent if parent is PhysicsBody3D and parent != chunk else entity
 
 
 func _fail(key: Vector2i, reason: String) -> void:

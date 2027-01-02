@@ -82,7 +82,8 @@ List their files in a `WorldManifest` and add a `WorldStreamer` to the scene:
 
 - Each `SimEntity` in a chunk needs an ID that is unique in the whole world. It
   keeps its state while the chunk is away. One that was freed or moved to a
-  node outside the chunk does not return with it.
+  node outside the chunk does not return with it. Neither does the physics body
+  that is its parent, so give each entity a body of its own.
 - `chunk_loaded` is the place to give entities a `CommandSource`.
 - Chunks arrive when the disk is done, except for the ground next to the focus.
   An entity near the player is therefore always there, but the tick in which a
