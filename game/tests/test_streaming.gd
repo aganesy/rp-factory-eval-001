@@ -158,6 +158,32 @@ func test_entity_that_left_its_chunk_is_not_created_again() -> void:
 	equal(world.find_entity(&"pet"), pet)
 
 
+func test_body_of_a_removed_entity_stays_away_too() -> void:
+	# An enemy is a scene of its own. Its entity is a child of the body that it moves.
+	_grid(8)
+	var body: CharacterBody3D = CharacterBody3D.new()
+	body.name = "Slime"
+	var entity: SimEntity = Counter.new()
+	entity.id = &"slime"
+	body.add_child(entity)
+	entity.owner = body
+	_write(body, "slime")
+	var chunk: Node3D = _chunk([&"chest"])
+	var slime: Node = (load(_folder.path_join("slime.tscn")) as PackedScene).instantiate()
+	chunk.add_child(slime)
+	slime.owner = chunk
+	_write(chunk, "camp")
+	streamer.manifest.chunks[Vector2i.ZERO] = _folder.path_join("camp.tscn")
+	await _settle(Vector3.ZERO)
+	check(streamer.find_chunk(Vector2i.ZERO).has_node("Slime"))
+	world.find_entity(&"slime").get_parent().free()
+	await _settle(Vector3(6 * SIZE, 0.0, 0.0))
+	await _settle(Vector3.ZERO)
+	equal(world.find_entity(&"slime"), null)
+	check(not streamer.find_chunk(Vector2i.ZERO).has_node("Slime"), "the body came back without its entity")
+	check(world.find_entity(&"chest") != null, "the rest of the chunk is missing")
+
+
 func test_saved_state_covers_present_and_absent_chunks() -> void:
 	world.automatic = false
 	_grid(8, {Vector2i.ZERO: [&"chest"], Vector2i(6, 0): [&"far_chest", &"crate"]})
@@ -260,7 +286,8 @@ func _chunk(ids: Array) -> Node3D:
 
 func _write(root: Node, name: String) -> void:
 	for node: Node in root.find_children("*", "", true, false):
-		node.owner = root
+		if node.owner == null:  # Nodes of a scene within the scene stay its own.
+			node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	scene.pack(root)
 	ResourceSaver.save(scene, "%s/%s.tscn" % [_folder, name])
