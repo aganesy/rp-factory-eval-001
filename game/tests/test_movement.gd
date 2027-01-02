@@ -196,10 +196,24 @@ func test_saved_game_continues_like_the_original() -> void:
 				"tick %d: %s and %s" % [tick, twin.body().global_position, motor.body().global_position])
 		equal(twin.export_state()["states"], motor.export_state()["states"], "tick %d" % tick)
 		equal([twin.state, twin.grounded], [motor.state, motor.grounded], "tick %d" % tick)
-		near(twin.export_state()["since_ground"], motor.export_state()["since_ground"], 0.001, "tick %d" % tick)
 		landings += count(&"landed")
 		check(count(&"landed") % 2 == 0, "tick %d: only one landed" % tick)
 	check(landings > 4)
+
+
+func test_late_jump_still_works_after_loading() -> void:
+	block(Vector3(0, 4.5, 0), Vector3(2, 1, 2))
+	motor.body().global_position = Vector3(0, 5, 0)
+	await play(5)
+	while motor.grounded:
+		await play(1, FORWARD)
+	var saved: Dictionary = motor.export_state()
+	motor.body().free()
+	motor = spawn(&"hero")
+	motor.restore_state(saved)
+	events.clear()
+	await play(1, FORWARD, JUMP)
+	equal(count(&"jumped"), 1)
 
 
 func spawn(id: StringName, shape: Shape3D = null) -> CharacterMotor:

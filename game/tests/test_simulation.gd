@@ -142,6 +142,20 @@ func test_id_is_unique_and_free_again_after_removal() -> void:
 	check(world.register(second), "the ID of a freed entity is still taken")
 
 
+func test_order_follows_entities_that_come_and_go() -> void:
+	var world: SimWorld = _world([&"b", &"d"])
+	equal(world.ids(), [&"b", &"d"] as Array[StringName])
+	_record(world, &"c", [])
+	_record(world, &"a", [])
+	equal(world.ids(), [&"a", &"b", &"c", &"d"] as Array[StringName])
+	world.unregister(&"b")
+	world.find_entity(&"d").free()
+	check(world.find_entity(&"d") == null, "a freed entity was found")
+	equal(world.ids(), [&"a", &"c"] as Array[StringName])
+	world.ids().remove_at(0)
+	equal(world.ids().size(), 2, "the caller changed the world")
+
+
 func test_world_ticks_with_the_physics_and_reports_it() -> void:
 	var world: SimWorld = _world([&"a"])
 	await ticks(2)
@@ -176,6 +190,22 @@ func test_player_source_reads_the_actions() -> void:
 		Input.action_release(action)
 	equal([command.move, command.look], [Vector2(0, -1), Vector2(1, 0)])
 	equal(command.actions, EntityCommand.Action.JUMP | EntityCommand.Action.ATTACK)
+
+
+func test_player_source_keeps_a_tap_shorter_than_a_tick() -> void:
+	var source: PlayerCommandSource = PlayerCommandSource.new()
+	await ticks(2)
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.physical_keycode = KEY_SPACE
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	var jumps: int = 0
+	for i: int in 3:
+		jumps += int(source.sample(null, i).holds(EntityCommand.Action.JUMP))
+		await ticks(1)
+	equal(jumps, 1, "ticks with the tap")
 
 
 func test_every_action_has_a_desktop_and_a_gamepad_binding() -> void:

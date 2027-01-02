@@ -9,6 +9,7 @@ and saves. Networking itself is not part of the framework.
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
 | `movement/` | Walking, jumping and the states of a character. |
+| `streaming/` | Loads and unloads the parts of a large world. |
 | any other | More gameplay, such as combat. |
 
 1. **Commands are the only way in.** A `CommandSource` turns a player, an AI or
@@ -66,3 +67,25 @@ To add a way to move, such as climbing, extend `MovementState` and pass it to
 
 Add the same states before restoring a saved game.
 `OrbitCamera` follows a character and gives its view to the command source.
+
+## Stream a large world
+
+Cut the world into square chunk scenes with a `Node3D` at the centre of each.
+List their files in a `WorldManifest` and add a `WorldStreamer` to the scene:
+
+    streamer.manifest = preload("res://demo/world/manifest.tres")
+    streamer.world = world
+    streamer.focus = hero_body
+
+- Each `SimEntity` in a chunk needs an ID that is unique in the whole world. It
+  keeps its state while the chunk is away. One that was freed or moved to a
+  node outside the chunk does not return with it.
+- `chunk_loaded` is the place to give entities a `CommandSource`.
+- Chunks arrive when the disk is done, except for the ground next to the focus.
+  An entity near the player is therefore always there, but the tick in which a
+  distant one starts can differ. Switch `background` off for replays.
+- Before placing the player from a save, call `restore_state` and then
+  `ensure_ground`.
+- `ground_margin` must exceed the size of the player plus the way of one tick.
+- A missing or broken chunk reports an error and stays empty. It is tried again
+  after the player has been far away.
