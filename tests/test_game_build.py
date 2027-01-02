@@ -195,6 +195,12 @@ class Publish(Case):
         self.assertEqual(self.publish("third"), 0)
         self.assertEqual(self.published(), (dict.fromkeys(FILES, "third"), "third"))
 
+    def test_run_that_could_not_remove_the_old_file_is_cleaned_up(self):
+        self.publish("first")
+        self.assertNotEqual(self.publish("second", fail="DELETE"), 0)
+        self.assertEqual(self.publish("third"), 0)
+        self.assertEqual(self.published(), (dict.fromkeys(FILES, "third"), "third"))
+
 
 if __name__ == "__main__":
     unittest.main()
