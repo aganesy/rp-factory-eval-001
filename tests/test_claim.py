@@ -97,3 +97,20 @@ class Claim(unittest.TestCase):
         with self.assertRaisesRegex(pr.Error, "concurrent assignment"):
             github.claim(1, 1, HEAD)
         self.assertNotIn(pr.WORK, github.drafts[1]["labels"])
+
+    def test_only_runnable_work_can_be_claimed_or_submitted(self):
+        for label in (pr.BLOCK, pr.ASK, pr.DEP):
+            with self.subTest(label):
+                self.refused("not runnable", GitHub({1: ("slot:1", "P2", label)}))
+                github = GitHub({1: ("slot:1", "P2", pr.WORK, label)})
+                with self.assertRaisesRegex(pr.Error, "not runnable"):
+                    github.guard(1, 1, HEAD, True)
+        self.refused("already taken", GitHub({1: ("slot:2", "P2", pr.WORK)}))
+        with self.assertRaisesRegex(pr.Error, "not runnable"):
+            GitHub({1: ("slot:1", "P2")}).guard(1, 1, HEAD, True)
+
+    def test_second_draft_needs_running_tests_for_the_first(self):
+        github = GitHub({1: ("slot:1", "P2"), 2: ("slot:1", "P2", pr.WORK)}, active=(1,))
+        self.refused("slot already working", github)
+        self.refused("slot already working", github, own=True)
+        self.assertEqual(github.claim(1, 1, HEAD, testing=[2])["slot"], 1)
