@@ -44,6 +44,31 @@ func test_held_hero_neither_walks_nor_jumps_until_released() -> void:
 	check(fighter.body().global_position.distance_to(start) > 1.0, "still held")
 
 
+func test_button_pressed_during_a_hold_does_nothing_at_its_end() -> void:
+	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
+	var fighter: Fighter = main.get_node("Hero/Motor") as Fighter
+	var world: SimWorld = main.get_node("World") as SimWorld
+	var events: Array[StringName] = []
+	fighter.happened.connect(func(event: StringName, _data: Dictionary) -> void:
+		if event in [&"released", &"jumped", &"glider_opened"]:
+			events.append(event))
+	for height: float in [0.0, 60.0]:
+		world.set_source(fighter.id, null)
+		fighter.body().global_position = Vector3(0, height, 0)
+		await ticks(15)
+		events.clear()
+		fighter.combat.elements.hold = 0.5
+		var commands: Array[EntityCommand] = []
+		for i: int in 60:
+			# Down during the hold and long after it, then a new press.
+			commands.append(EntityCommand.create(Vector2.ZERO, EntityCommand.Action.JUMP if i >= 10 and i != 50 else 0))
+		world.set_source(fighter.id, ScriptedCommandSource.new(commands, world.tick))
+		await ticks(50)
+		equal(events, [&"released"] as Array[StringName], "from a height of %d" % height)
+		await ticks(8)
+		equal(events.slice(1), [&"glider_opened" if height > 0.0 else &"jumped"] as Array[StringName])
+
+
 func test_hold_also_stops_a_state_that_outranks_the_fight() -> void:
 	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
 	var fighter: Fighter = main.get_node("Hero/Motor") as Fighter
