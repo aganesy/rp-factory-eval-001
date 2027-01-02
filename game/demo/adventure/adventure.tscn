@@ -101,7 +101,8 @@ It also saves at a chest and when you leave
 Clear both camps and open their chests.
 One lies in the west, one on the high
 plateau in the northeast. Climb the cliff
-and glide over, or climb the plateau."
+and glide over, or climb the plateau.
+A blue spring heals, also fallen characters."
 
 [node name="Goal" type="Label" parent="Hud" node_paths=PackedStringArray("goal")]
 anchors_preset = 1

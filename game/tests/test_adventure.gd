@@ -441,18 +441,40 @@ func test_enemies_of_a_chunk_show_their_warning_and_their_damage() -> void:
 
 
 func test_hero_that_falls_into_the_sea_or_is_defeated_returns() -> void:
+	var message: Label = game.get_node("Hud/Message") as Label
 	var start_place: Vector3 = game.hero.global_position
 	game.hero.global_position = Vector3(0, 0, 130)
 	await ticks(120)
 	check(game.hero.global_position.distance_to(start_place) < 1.0, "the hero is at %s" % game.hero.global_position)
+	check("fell" in message.text, message.text)
 	for place: int in game.party.members.size():
 		game.party.combat.lose_health(100000.0, &"", &"")
 		await ticks(2)
 	check(game.party.combat.is_defeated())
+	check("defeated" in message.text, message.text)
 	await ticks(160)
 	check(not game.party.combat.is_defeated())
 	for place: int in game.party.members.size():
 		equal(game.party.health_of(place), game.party.members[place].stats.max_health)
+
+
+func test_springs_heal_the_party_with_its_fallen_characters() -> void:
+	var found: int = 0
+	for key: Vector2i in game.streamer.manifest.chunks:
+		game.streamer.ensure_ground(Vector3(key.x, 0, key.y) * game.streamer.manifest.chunk_size)
+		for field: HealthField in game.streamer.find_chunk(key).find_children("*", "HealthField", true, false):
+			found += 1
+			game.hero.global_position = Vector3.ZERO
+			await ticks(2)
+			var fallen: int = game.party.active
+			game.party.combat.lose_health(100000.0, &"", &"")
+			await ticks(2)
+			equal(game.party.health_of(fallen), 0.0)
+			game.hero.global_position = (field.get_parent() as Node3D).global_position + Vector3.UP * 0.1
+			await ticks(300)
+			for place: int in game.party.members.size():
+				equal(game.party.health_of(place), game.party.members[place].stats.max_health, "%s at %s" % [place, field.id])
+	equal(found, 2)
 
 
 func start() -> void:

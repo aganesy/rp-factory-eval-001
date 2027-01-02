@@ -115,6 +115,8 @@ func _on_chunk_loaded(_key: Vector2i, chunk: Node3D) -> void:
 	for chest: DemoChest in chunk.find_children("*", "DemoChest", true, false):
 		chest.entity.actor = party
 		chest.entity.happened.connect(goal.note.bind(chest.entity.id))
+	for field: HealthField in chunk.find_children("*", "HealthField", true, false):
+		field.party = party
 
 
 ## Brings back a party that fell into the sea or was defeated. Runs within the tick.
@@ -123,11 +125,15 @@ func _on_ticked(_tick: int) -> void:
 		_save_due = false
 		save_quietly()
 	_down = _down + 1 if party.combat.is_defeated() else 0
+	if _down == 1:
+		show_message("Your party is defeated. It returns to the start")
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
 	if _down >= REST:
 		for place: int in party.members.size():
 			party.heal(place, party.members[place].stats.max_health)
+	else:
+		show_message("You fell into the sea and return to the start")
 	streamer.ensure_ground(_start)
 	hero.global_position = _start
 	hero.reset_physics_interpolation()

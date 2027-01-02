@@ -1,5 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
+[ext_resource type="PackedScene" path="res://demo/adventure/spring.tscn" id="spring"]
 [ext_resource type="Script" path="res://demo/block.gd" id="block"]
 [ext_resource type="PackedScene" path="res://demo/adventure/tree.tscn" id="tree"]
 
@@ -48,3 +49,11 @@ billboard = 1
 font_size = 56
 outline_size = 16
 text = "^ North: cliff to climb"
+
+[node name="Spring" parent="." instance=ExtResource("spring")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.05, 15)
+
+[node name="Field" parent="Spring" index="0"]
+id = &"start_spring"
+
+[editable path="Spring"]
