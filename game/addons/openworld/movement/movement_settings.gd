@@ -13,6 +13,9 @@ extends Resource
 ## Steeper ground counts as a wall.
 @export_range(0.0, 90.0, 1.0, "radians_as_degrees") var max_slope: float = deg_to_rad(46.0)
 
+## Cost in stamina per second of sprinting.
+@export_range(0.0, 200.0, 0.5, "or_greater") var sprint_cost: float = 12.0
+
 @export_group("Air")
 @export_range(0.0, 10.0, 0.05, "or_greater", "suffix:m") var jump_height: float = 1.4
 @export_range(0.1, 100.0, 0.1, "or_greater", "suffix:m/s²") var gravity: float = 24.0

@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://addons/openworld/combat/fighter.gd" id="1"]
 [ext_resource type="Resource" path="res://demo/combat/hero_stats.tres" id="2"]
@@ -8,6 +8,8 @@
 [ext_resource type="Resource" path="res://demo/combat/slash_3.tres" id="6"]
 [ext_resource type="Resource" path="res://demo/combat/whirl.tres" id="7"]
 [ext_resource type="Resource" path="res://demo/combat/hero_dodge.tres" id="8"]
+[ext_resource type="Script" path="res://demo/hero.gd" id="9"]
+[ext_resource type="Script" path="res://addons/openworld/movement/stamina.gd" id="10"]
 
 [sub_resource type="CylinderShape3D" id="shape"]
 height = 1.8
@@ -25,18 +27,23 @@ height = 1.8
 size = Vector3(0.18, 0.12, 0.3)
 
 [node name="Hero" type="CharacterBody3D"]
+script = ExtResource("9")
 
 [node name="Shape" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("shape")
 
-[node name="Motor" type="Node" parent="."]
+[node name="Motor" type="Node" parent="." node_paths=PackedStringArray("stamina")]
 script = ExtResource("1")
+stamina = NodePath("Stamina")
 id = &"hero"
 stats = ExtResource("2")
 combo = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
 skill = ExtResource("7")
 dodge = ExtResource("8")
+
+[node name="Stamina" type="Node" parent="Motor"]
+script = ExtResource("10")
 
 [node name="Figure" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)

@@ -8,7 +8,7 @@ and saves. Networking itself is not part of the framework.
 | `core/` | Commands, entities and the tick. |
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
-| `movement/` | Walking, jumping and the states of a character. |
+| `movement/` | Walking, jumping, climbing, stamina and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | `elements/` | Elements on a target and their reactions. |
@@ -71,6 +71,16 @@ To add a way to move, such as climbing, extend `MovementState` and pass it to
 - Everything it remembers between ticks belongs into `_export_state`.
 
 Add the same states before restoring a saved game.
+
+`ClimbState` lets a character climb every surface that is steeper than
+`max_slope`, except other characters, loose objects and bodies in the group
+`not_climbable`. The sizes in `ClimbSettings` must match its collision shape.
+
+Give the motor a `Stamina` node to limit sprinting and climbing. A state that
+costs something calls `drain` in each tick or `pay` once, and ends or stays away
+when that returns false. `hold` keeps recovery from starting. `StaminaBar` shows it.
+A state that needs free hands also checks `motor.is_free`.
+
 `OrbitCamera` follows a character and gives its view to the command source.
 
 ## Let a character fight
@@ -95,11 +105,13 @@ All fighters that can hit each other belong to one `CombatArena`:
   `DamageFormula` and set `arena.formula`.
 - The normal attacks in `combo` follow each other when attack is pressed again.
   An attack hits a target once, and its own team only with `hits_own_team`.
-- Set `combat.spend_stamina` to a function that takes the cost and returns
-  whether it was paid. Without it a dodge is free.
+- A dodge costs stamina if the fighter has a `Stamina` node. To pay in another
+  way, set `combat.spend_stamina` to a function that takes the cost and returns
+  whether it was paid.
 - `happened` reports `attack_started`, `hit`, `damaged`, `defeated`, `dodged`
   and `healed`. `DamageNumbers` and `AttackArea` show examples.
-- A state with a priority above 5, such as climbing, interrupts an attack.
+- A state with a priority above 5 interrupts an attack, unless it waits for
+  `motor.is_free`, like climbing.
 - Something that fights without walking, such as a turret, can own a
   `CombatComponent` directly. See `demo/training_target.gd`.
 

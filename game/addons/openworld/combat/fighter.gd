@@ -19,7 +19,12 @@ func _ready() -> void:
 	combat.combo = combo
 	combat.skill = skill
 	combat.dodge = dodge
+	combat.spend_stamina = func(cost: float) -> bool: return stamina == null or stamina.pay(cost)
 	add_state(FightState.new())
+
+
+func is_free() -> bool:
+	return combat.moves_freely()
 
 
 func _step(command: EntityCommand, delta: float) -> void:
