@@ -5,6 +5,8 @@ extends RefCounted
 var tree: SceneTree
 var failures: PackedStringArray = []
 var checks: int = 0
+## Set by the runner. Returns and forgets the errors so far.
+var take_errors: Callable
 var _nodes: Array[Node] = []
 
 
@@ -33,6 +35,19 @@ func equal(actual: Variant, expected: Variant, message: String = "") -> void:
 func near(actual: float, expected: float, tolerance: float = 0.001, message: String = "") -> void:
 	check(absf(actual - expected) <= tolerance,
 			"%sexpected %f within %f, got %f" % [_prefix(message), expected, tolerance, actual])
+
+
+## Expect an error that contains [param part] since the start of the test or the last call.
+## Any other error still fails the test.
+func expect_error(part: String) -> void:
+	var errors: PackedStringArray = take_errors.call()
+	var found: bool = false
+	for error: String in errors:
+		if part in error:
+			found = true
+		else:
+			failures.append(error)
+	check(found, "expected an error with '%s'" % part)
 
 
 ## Put a node in the tree until the end of the test.

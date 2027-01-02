@@ -33,6 +33,17 @@ func test_script_error_fails_even_after_a_passed_check() -> void:
 	check("0 passed, 1 failed" in result["output"], result["output"])
 
 
+func test_only_the_expected_error_is_accepted() -> void:
+	for source: Array in [
+		["push_error('broken chunk')\n\texpect_error('chunk')", 0],
+		["push_error('broken chunk')\n\texpect_error('save')", 1],
+		["push_error('broken chunk')\n\tpush_error('other')\n\texpect_error('chunk')", 1],
+		["push_error('broken chunk')\n\texpect_error('chunk')\n\tpush_error('broken chunk')", 1],
+		["expect_error('chunk')", 1],
+	]:
+		equal(_run_tests(TEST + "func test_error() -> void:\n\t%s\n" % source[0])["code"], source[1], source[0])
+
+
 func test_test_without_a_check_fails() -> void:
 	var result: Dictionary = _run_tests(TEST + "func test_nothing() -> void:\n\tpass\n")
 	equal(result["code"], 1)
