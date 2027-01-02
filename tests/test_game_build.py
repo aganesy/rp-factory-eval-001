@@ -23,7 +23,7 @@ elif [[ "$*" == *check_pack.gd* ]]; then
 elif [[ "$*" == *--main-pack* ]]; then
   eval "$CHECKED"
 elif [[ "$*" == *write_help.gd* ]]; then
-  printf "$HELP" > "${@: -1}"
+  printf "$HELP" > "${@: -1}"; eval "$AFTER_HELP"
 fi
 '''
 # Keeps the assets of one release in a file, like GitHub.
@@ -96,7 +96,7 @@ class Export(Case):
             subprocess.run(["git", *args], cwd=self.folder, check=True)
 
     def export(self, folder="out", **env):
-        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", HELP="Jump with Space.\n", CHECKED="exec sleep 9", CHUNKS_CODE="0", GAME_START_SECONDS="0.2")
+        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", HELP="Jump with Space.\n", AFTER_HELP="", CHECKED="exec sleep 9", CHUNKS_CODE="0", GAME_START_SECONDS="0.2")
         return self.bash("game/tools/export.sh", folder, **{**defaults, **env})
 
     def test_working_game_is_packed_with_notes(self):
@@ -123,6 +123,13 @@ class Export(Case):
             with self.subTest(name):
                 self.assertNotEqual(self.export(name.replace(" ", "-"), **env).returncode, 0)
                 self.assertFalse((self.folder / name.replace(" ", "-") / "notes.md").exists())
+
+    def test_script_that_cannot_read_the_help_is_stopped_and_shown(self):
+        result = self.export(HELP="", HELP_SECONDS="0.5", AFTER_HELP="echo 'SCRIPT ERROR: No node'; sleep 9; touch ended")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SCRIPT ERROR: No node", result.stderr)
+        self.assertIn("help text", result.stderr)
+        self.assertFalse((self.folder / "ended").exists(), "It ran until its own end.")
 
 
 class Templates(Case):

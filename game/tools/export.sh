@@ -53,7 +53,8 @@ if ! timeout 120 "$godot" --main-pack "$scratch/linux/openworld/openworld.pck" -
 fi
 
 # The help on screen lists the controls and features of this build, so the notes show the same text.
-"$godot" --headless --path "$game" --script res://tools/write_help.gd -- "$scratch/help" > "$scratch/start.log" 2>&1 || true
+# After a script error the engine would keep running.
+timeout "${HELP_SECONDS:-60}" "$godot" --headless --path "$game" --script res://tools/write_help.gd -- "$scratch/help" > "$scratch/start.log" 2>&1 || true
 if [[ ! -s "$scratch/help" ]]; then
   cat "$scratch/start.log" >&2
   echo "The help text of the game could not be read." >&2
