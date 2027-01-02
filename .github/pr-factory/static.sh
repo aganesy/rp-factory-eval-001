@@ -14,3 +14,5 @@ try:
 except ValueError as error:
     sys.exit(str(error))
 PY
+# The suite takes about a second here. Without it a change could break a test that its author did not run.
+if compgen -G 'tests/test_*.py' > /dev/null; then bash .github/pr-factory/full.sh; fi
