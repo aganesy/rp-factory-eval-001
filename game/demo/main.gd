@@ -1,0 +1,122 @@
+extends Node3D
+## The playable main scene. It loads each station by itself, so features can be added without a change here.
+
+const STATIONS: String = "res://demo/stations"
+const CONTROLS: PackedStringArray = [
+	"WASD / left stick: move",
+	"Shift / RB: sprint",
+	"Space / A: jump",
+	"Mouse / arrows / right stick: look",
+]
+## The hero returns to the start from below this height.
+const LOWEST: float = -20.0
+
+var stations: Array[DemoStation] = []
+## Everything that can be hit in this scene. Stations reach it through the hero.
+var arena: CombatArena = CombatArena.new()
+
+var _start: Vector3
+
+@onready var world: SimWorld = $World
+@onready var hero: CharacterBody3D = $Hero
+@onready var camera: OrbitCamera = $Camera
+@onready var help: Label = $Help/Text
+
+
+func _ready() -> void:
+	_start = hero.position
+	var source: PlayerCommandSource = PlayerCommandSource.new()
+	world.register(motor(), source)
+	arena.add(motor().combat)
+	camera.source = source
+	camera.target = hero
+	_load_stations()
+	_write_help()
+	world.ticked.connect(_on_ticked)
+
+
+func motor() -> Fighter:
+	return hero.get_node("Motor") as Fighter
+
+
+## Cells of a grid around the start, which stays free. The first is straight ahead.
+static func cell(index: int) -> Vector2i:
+	var ring: int = 1
+	while index >= 8 * ring:
+		index -= 8 * ring
+		ring += 1
+	var cells: Array[Vector2i] = []
+	for x: int in range(-ring, ring + 1):
+		for y: int in range(-ring, ring + 1):
+			if maxi(absi(x), absi(y)) == ring:
+				cells.append(Vector2i(x, y))
+	# From the front to the back, and from the middle to the sides.
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return [a.y, absi(a.x), a.x] < [b.y, absi(b.x), b.x])
+	return cells[index]
+
+
+func _load_stations() -> void:
+	# Unlike DirAccess, this also finds the scenes of an exported game.
+	var files: PackedStringArray = ResourceLoader.list_directory(STATIONS)
+	files.sort()
+	for file: String in files:
+		if file.get_extension() != "tscn":
+			continue
+		var scene: PackedScene = load(STATIONS.path_join(file)) as PackedScene
+		var node: Node = scene.instantiate() if scene else null
+		var station: DemoStation = node as DemoStation
+		if station == null:
+			push_error("%s needs the script station.gd at its root" % file)
+			if node:
+				node.free()
+			continue
+		var at: Vector2i = cell(stations.size())
+		station.position = Vector3(at.x, 0.0, at.y) * DemoStation.SIZE
+		stations.append(station)
+		add_child(station)
+		station.add_child(_sign(station.title))
+		station.setup(world, hero)
+
+
+func _sign(text: String) -> Label3D:
+	var label: Label3D = Label3D.new()
+	label.text = text
+	label.font_size = 160
+	label.outline_size = 32
+	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	label.position = Vector3(-4.0, 3.0, DemoStation.SIZE * 0.5 - 2.0)
+	return label
+
+
+func _write_help() -> void:
+	var lines: PackedStringArray = ["CONTROLS"]
+	lines.append_array(CONTROLS)
+	for station: DemoStation in stations:
+		lines.append_array(station.controls)
+	lines.append_array(["Click: use the mouse, Esc: release it", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
+	for station: DemoStation in stations:
+		lines.append("%s: %s" % [station.title, station.description])
+	help.text = "\n".join(lines)
+
+
+## Brings back a hero that has left the area. Runs within the tick, like all changes of the game state.
+func _on_ticked(_tick: int) -> void:
+	if hero.global_position.y < LOWEST:
+		hero.global_position = _start
+		hero.reset_physics_interpolation()
+		motor().velocity = Vector3.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key and key.pressed and not key.echo:
+		match key.keycode:
+			KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_F1:
+				help.visible = not help.visible
+			KEY_F10:
+				get_tree().quit()
+	elif event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

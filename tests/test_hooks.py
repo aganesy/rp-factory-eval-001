@@ -11,6 +11,7 @@ import cards
 import guard
 import limits
 import sessions
+import setup_ci
 
 FILES = [f"tests/test_{i}.py" for i in range(40)]
 TICKET = "3:1:1:" + "a" * 24
@@ -141,6 +142,42 @@ class Hooks(unittest.TestCase):
                 used = run.call_args.kwargs["cwd"]
                 self.assertEqual(used == root, bool(root))
                 self.assertTrue(used)
+
+
+class Registered(unittest.TestCase):
+    """The hooks as PF setup writes them into the settings of a project."""
+
+    def run_hook(self, event, tool, **fields):
+        entry = setup_ci.HOOKS[event]
+        self.assertIn(entry.get("matcher", "*"), ("*", tool))
+        with tempfile.TemporaryDirectory() as folder:  # A worker can be in another folder than the project.
+            transcript = Path(folder, "transcript.jsonl")
+            transcript.write_text(json.dumps(dict(type="user", message=dict(content=PROMPT))))
+            call = dict(fields, hook_event_name=event, transcript_path=str(transcript), cwd=folder)
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=str(Path(__file__).resolve().parents[1]))
+            result = subprocess.run(["sh", "-c", entry["hooks"][0]["command"]], input=json.dumps(call), cwd=folder, env=env,
+                                    capture_output=True, text=True, timeout=30)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        return json.loads(result.stdout)["hookSpecificOutput"] if result.stdout else None
+
+    def test_registered_commands_run_from_any_folder(self):
+        command = dict(command="sleep 60")
+        self.assertEqual(self.run_hook("PreToolUse", "Bash", tool_input=command)["permissionDecision"], "deny")
+        self.assertEqual(self.run_hook("PermissionRequest", "Write")["decision"]["behavior"], "deny")
+        self.assertIsNone(self.run_hook("Stop", None, last_assistant_message=f"{guard.EXIT} access lost"))
+
+    def test_host_waits_longer_than_the_hook(self):
+        # A hook that the host cuts off gives no answer, so an idle worker would stop.
+        entry = dict(type="user", message=dict(content=PROMPT))
+        calls = (("Stop", {}, '{"finishing": false}'), ("PreToolUse", dict(tool_input=dict(command="ls")), ""))
+        for event, fields, stdout in calls:
+            with self.subTest(event), tempfile.TemporaryDirectory() as folder:
+                transcript = Path(folder, "transcript.jsonl")
+                transcript.write_text(json.dumps(entry))
+                answer = subprocess.CompletedProcess([], 0, stdout, "")
+                with patch.object(guard.subprocess, "run", return_value=answer) as run:
+                    guard.decide(dict(fields, hook_event_name=event, transcript_path=str(transcript), cwd=folder))
+                self.assertLess(run.call_args.kwargs["timeout"], setup_ci.HOOKS[event]["hooks"][0]["timeout"])
 
 
 class Process(unittest.TestCase):

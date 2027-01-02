@@ -1,0 +1,57 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://demo/climbing_station.gd" id="1"]
+[ext_resource type="Script" path="res://demo/block.gd" id="2"]
+[ext_resource type="Script" path="res://addons/openworld/presentation/stamina_bar.gd" id="3"]
+
+[node name="Climbing" type="Node3D"]
+script = ExtResource("1")
+title = "Climbing"
+description = "climb walls and over their edge while the stamina lasts, except the smooth dark wall"
+controls = PackedStringArray("Walk against a wall: climb, Space / A: leap up", "F / B on a wall: let go")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Stamina" type="ProgressBar" parent="Hud"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -160.0
+offset_top = -92.0
+offset_right = 160.0
+offset_bottom = -76.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("3")
+
+[node name="Tower" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -7)
+script = ExtResource("2")
+size = Vector3(10, 8, 6)
+color = Color(0.6, 0.62, 0.66, 1)
+
+[node name="Ledge" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -2.5)
+script = ExtResource("2")
+size = Vector3(4, 4, 3)
+color = Color(0.55, 0.6, 0.75, 1)
+
+[node name="ThinWall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2, 2)
+script = ExtResource("2")
+size = Vector3(6, 4, 0.5)
+color = Color(0.75, 0.65, 0.4, 1)
+
+[node name="SmoothWall" type="StaticBody3D" parent="." groups=["not_climbable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2, 2)
+script = ExtResource("2")
+size = Vector3(6, 4, 0.5)
+color = Color(0.3, 0.3, 0.36, 1)
+
+[node name="Crate" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 6)
+script = ExtResource("2")
+size = Vector3(1, 1, 1)
+color = Color(0.7, 0.5, 0.3, 1)
