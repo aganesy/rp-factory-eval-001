@@ -36,6 +36,26 @@ func test_direction_and_heading_follow_the_view() -> void:
 		near(angle_difference(motor.body().rotation.y, yaw), 0.0)
 
 
+func test_speed_grows_and_ends_at_the_configured_rate() -> void:
+	# The first ticks of a walk and of the stop, long before the full speed or the rest.
+	var gain: float = motor.settings.acceleration / 60.0
+	await play(3, FORWARD)
+	near(speed(), gain * 3.0, 0.001)
+	await play(60, FORWARD)
+	await play(3)
+	near(speed(), motor.settings.walk_speed - gain * 3.0, 0.001)
+
+
+func test_jump_keeps_its_way_without_the_stick_and_steers_slowly_with_it() -> void:
+	await play(40, FORWARD)
+	await play(1, FORWARD, JUMP)
+	await play(10)
+	check(not motor.grounded)
+	near(speed(), motor.settings.walk_speed)
+	await play(6, -FORWARD)
+	near(speed(), motor.settings.walk_speed - motor.settings.air_acceleration * 0.1, 0.001)
+
+
 func test_half_a_stick_walks_at_half_speed() -> void:
 	await play(40, FORWARD * 0.5)
 	near(speed(), motor.settings.walk_speed * 0.5)
