@@ -7,7 +7,9 @@ from unittest.mock import patch
 
 import cards
 import guard
+import limits
 
+FILES = [f"tests/test_{i}.py" for i in range(40)]
 TICKET = "3:1:1:" + "a" * 24
 PROMPT = (f"{cards.WORKER} Bind to GitHub operator operator in example/project. Use the skill. "
           f"Run PF join {TICKET} once.")
@@ -48,7 +50,7 @@ class Hooks(unittest.TestCase):
 
     def test_full_suite_is_refused_through_the_hook(self):
         def command(text, **options):
-            tracked = subprocess.CompletedProcess([], 0, "\n".join(Limits.FILES), "")
+            tracked = subprocess.CompletedProcess([], 0, "\n".join(FILES), "")
             with patch.object(guard.subprocess, "run", return_value=tracked):
                 return self.call("PreToolUse", tool_input=dict(command=text, **options))
         for options in ({}, dict(run_in_background=True)):
