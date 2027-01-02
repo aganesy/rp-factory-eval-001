@@ -14,3 +14,5 @@ try:
 except ValueError as error:
     sys.exit(str(error))
 PY
+# These tests only read files. Without them here, a workflow with too much access would merge and fail an hour later.
+PYTHONPATH=.claude/skills/pr-factory/scripts python3 -B -m unittest tests/test_workflows.py tests/test_guides.py
