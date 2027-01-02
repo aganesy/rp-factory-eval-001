@@ -9,6 +9,7 @@ const ACTIONS: Dictionary[StringName, int] = {
 	&"skill": EntityCommand.Action.SKILL,
 	&"burst": EntityCommand.Action.BURST,
 	&"interact": EntityCommand.Action.INTERACT,
+	&"dodge": EntityCommand.Action.DODGE,
 }
 const KEYS: Dictionary[StringName, Key] = {
 	&"move_left": KEY_A,
@@ -25,7 +26,7 @@ const KEYS: Dictionary[StringName, Key] = {
 	&"look_up": KEY_UP,
 	&"look_down": KEY_DOWN,
 }
-const MOUSE: Dictionary[StringName, MouseButton] = {&"attack": MOUSE_BUTTON_LEFT}
+const MOUSE: Dictionary[StringName, MouseButton] = {&"attack": MOUSE_BUTTON_LEFT, &"dodge": MOUSE_BUTTON_RIGHT}
 const PAD: Dictionary[StringName, JoyButton] = {
 	&"jump": JOY_BUTTON_A,
 	&"sprint": JOY_BUTTON_RIGHT_SHOULDER,
@@ -33,6 +34,7 @@ const PAD: Dictionary[StringName, JoyButton] = {
 	&"skill": JOY_BUTTON_LEFT_SHOULDER,
 	&"burst": JOY_BUTTON_Y,
 	&"interact": JOY_BUTTON_B,
+	&"dodge": JOY_BUTTON_LEFT_STICK,
 }
 const STICK: Dictionary[StringName, Vector2i] = {
 	&"move_left": Vector2i(JOY_AXIS_LEFT_X, -1),

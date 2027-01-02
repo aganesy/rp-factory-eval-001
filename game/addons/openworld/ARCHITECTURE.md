@@ -9,8 +9,9 @@ and saves. Networking itself is not part of the framework.
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
 | `movement/` | Walking, jumping and the states of a character. |
+| `combat/` | Health, attacks, a skill and a dodge. |
 | `streaming/` | Loads and unloads the parts of a large world. |
-| any other | More gameplay, such as combat. |
+| any other | More gameplay, such as quests. |
 
 1. **Commands are the only way in.** A `CommandSource` turns a player, an AI or
    a script into one `EntityCommand` per tick. Gameplay never reads `Input`.
@@ -70,6 +71,38 @@ To add a way to move, such as climbing, extend `MovementState` and pass it to
 
 Add the same states before restoring a saved game.
 `OrbitCamera` follows a character and gives its view to the command source.
+
+## Let a character fight
+
+Use `Fighter` in place of `CharacterMotor`. Players and enemies differ only in
+their command source and their resources:
+
+| Resource | Content |
+| --- | --- |
+| `CombatStats` | Health, attack, defense, team and the size that attacks can hit. |
+| `AttackData` | Times of warning, hit and pause, damage, hit area and cooldown. |
+| `DodgeData` | Length, speed, invulnerable time and stamina cost. |
+
+All fighters that can hit each other belong to one `CombatArena`:
+
+    arena.add(hero.combat)
+    arena.add(slime.combat)
+
+- Add the fighters of a streamed chunk in `chunk_loaded`. They leave the arena
+  by themselves when they are freed.
+- Damage is `attack * damage * 100 / (100 + defense)`. To change it, extend
+  `DamageFormula` and set `arena.formula`.
+- The normal attacks in `combo` follow each other when attack is pressed again.
+  An attack hits a target once, and its own team only with `hits_own_team`.
+- Set `combat.spend_stamina` to a function that takes the cost and returns
+  whether it was paid. Without it a dodge is free.
+- `happened` reports `attack_started`, `hit`, `damaged`, `defeated`, `dodged`
+  and `healed`. `DamageNumbers` and `AttackArea` show examples.
+- A state with a priority above 5, such as climbing, interrupts an attack.
+- Something that fights without walking, such as a turret, can own a
+  `CombatComponent` directly. See `demo/training_target.gd`.
+
+The station `demo/stations/20_combat.tscn` shows it in the main scene.
 
 ## Stream a large world
 
