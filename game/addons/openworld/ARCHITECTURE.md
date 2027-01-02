@@ -224,7 +224,8 @@ with the player and the party, and the chunks that have been present:
         show_message(saves.error)
 
 - Load between ticks, with the same entities and movement states registered as
-  when saving. Spawned entities, such as enemies, must exist before that.
+  when saving. Enemies of a `SpawnPoint` always exist. Entities that the game
+  creates in another way must exist before that.
 - Raise the version of a section when its data changes. `migrate` gets the old
   data and its version, and returns the data of the next version.
 - Nothing is restored unless the whole file can be read. A section that no
