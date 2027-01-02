@@ -107,6 +107,10 @@ func test_restored_state_continues_like_the_original() -> void:
 func test_state_without_an_entity_is_reported() -> void:
 	var saved: Dictionary = _world([&"a", &"b"]).export_state()
 	equal(_world([&"a", &"c"]).restore_state(saved), [&"b"] as Array[StringName])
+	# Also one that was freed in the same tick.
+	var world: SimWorld = _world([&"a", &"b"])
+	world.find_entity(&"b").free()
+	equal(world.restore_state(saved), [&"b"] as Array[StringName])
 
 
 func test_all_entities_decide_before_the_first_one_acts_in_the_order_of_ids() -> void:
