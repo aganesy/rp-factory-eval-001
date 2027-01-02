@@ -1,0 +1,41 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://demo/save_station.gd" id="1"]
+[ext_resource type="Script" path="res://demo/block.gd" id="2"]
+[ext_resource type="Script" path="res://demo/step_plate.gd" id="3"]
+
+[node name="Saving" type="Node3D"]
+script = ExtResource("1")
+title = "Saving"
+description = "step on the plate, save, step on it again and load"
+controls = PackedStringArray("F5: save, F9: load")
+
+[node name="Plate" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+script = ExtResource("2")
+size = Vector3(2, 0.1, 2)
+color = Color(0.9, 0.75, 0.3, 1)
+
+[node name="Counter" type="Node" parent="Plate"]
+script = ExtResource("3")
+id = &"saving_plate"
+
+[node name="Count" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 2
+text = "0"
+font_size = 160
+outline_size = 32
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Message" type="Label" parent="Hud"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 40.0
+grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 1

@@ -46,6 +46,25 @@ func test_help_shows_controls_and_every_station() -> void:
 	for station: DemoStation in stations:
 		check(station.title != "" and station.description != "", station.name)
 		check("%s: %s" % [station.title, station.description] in text, station.title)
+		for line: String in station.controls:
+			check(line in text, line)
+
+
+func test_help_leaves_the_middle_of_the_screen_free_however_many_features_there_are() -> void:
+	# Without a display the window has another shape.
+	var screen: SubViewport = SubViewport.new()
+	screen.size = Vector2i(1920, 1080)
+	add(screen)
+	var shown: Node = MAIN.instantiate()
+	screen.add_child(shown)
+	var help: Label = shown.get_node("Help/Text") as Label
+	for features: int in [0, 10]:
+		for i: int in features:
+			help.text += "\nFeature %d: something to try that needs a description of two lines on the screen" % i
+		shown.call("_fit_help")
+		await ticks(2)
+		var area: Rect2 = help.get_global_rect()
+		check(area.end.x < 1920 * 0.4 and area.end.y < 1080, "%d more features cover %s" % [features, area])
 
 
 func test_stations_stay_in_their_own_area_and_leave_the_start_free() -> void:
@@ -68,7 +87,32 @@ func test_every_station_gets_its_own_cell() -> void:
 
 
 func test_hero_returns_after_a_fall_from_the_world() -> void:
+	var landings: Array[float] = []
+	(hero.get_node("Motor") as CharacterMotor).happened.connect(func(event: StringName, data: Dictionary) -> void:
+		if event == &"landed":
+			landings.append(data["speed"]))
 	hero.global_position = Vector3(500, 0, 0)
 	await ticks(60 * 3)
+	check(landings.all(func(speed: float) -> bool: return speed < 2.0), "landed with %s m/s" % [landings])
 	check(Vector2(hero.global_position.x, hero.global_position.z).length() < 10.0, "hero at %s" % hero.global_position)
 	near(hero.global_position.y, 0.0, 0.02)
+
+
+func test_defeated_hero_tries_again_from_the_start() -> void:
+	var fighter: PartyFighter = hero.get_node("Motor") as PartyFighter
+	var start: Vector3 = hero.global_position
+	hero.global_position += Vector3(6, 0, 0)
+	for place: int in fighter.members.size():
+		equal(fighter.active, place, "the next one enters")
+		fighter.combat.lose_health(INF, &"test", &"test")
+		await ticks(2)
+	check(hero.global_position.distance_to(start) > 5.0, "one defeat is not the end")
+	await ticks(60)
+	check(fighter.combat.is_defeated(), "the defeat must be visible for a moment")
+	await ticks(120)
+	for place: int in fighter.members.size():
+		equal(fighter.health_of(place), fighter.members[place].stats.max_health, fighter.members[place].title)
+	check(hero.global_position.distance_to(start) < 0.05, "hero at %s" % hero.global_position)
+	Input.action_press(&"move_forward")
+	await ticks(30)
+	check(hero.global_position.distance_to(start) > 1.0, "cannot walk")

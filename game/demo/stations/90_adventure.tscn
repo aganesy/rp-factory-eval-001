@@ -1,0 +1,45 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://demo/adventure_station.gd" id="1"]
+[ext_resource type="Script" path="res://demo/block.gd" id="2"]
+[ext_resource type="Script" path="res://addons/openworld/interaction/interactable.gd" id="3"]
+
+[node name="Adventure" type="Node3D"]
+script = ExtResource("1")
+title = "Adventure"
+description = "a small game on a large map, with everything above"
+controls = PackedStringArray("F / B at the gate: start the adventure")
+
+[node name="Gate" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)
+
+[node name="Entity" type="Node" parent="Gate"]
+script = ExtResource("3")
+id = &"adventure_gate"
+reach = 2.5
+
+[node name="Sign" type="Label3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+font_size = 64
+outline_size = 16
+no_depth_test = true
+text = "F / B: start the adventure"
+
+[node name="Left" type="StaticBody3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 0)
+script = ExtResource("2")
+size = Vector3(0.8, 4, 0.8)
+color = Color(0.9, 0.75, 0.3, 1)
+
+[node name="Right" type="StaticBody3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, 0)
+script = ExtResource("2")
+size = Vector3(0.8, 4, 0.8)
+color = Color(0.9, 0.75, 0.3, 1)
+
+[node name="Top" type="StaticBody3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+script = ExtResource("2")
+size = Vector3(5.4, 0.8, 1)
+color = Color(0.9, 0.75, 0.3, 1)

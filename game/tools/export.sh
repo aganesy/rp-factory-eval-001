@@ -43,13 +43,24 @@ runs() {
 }
 runs "$scratch/linux/openworld/openworld.x86_64"
 runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck"
+# The map names its chunks by path, so only a start shows that they are in the files.
+runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck" res://demo/adventure/adventure.tscn
+
+# The help on screen lists the controls and features of this build, so the notes show the same text.
+"$godot" --headless --path "$game" --script res://tools/write_help.gd -- "$scratch/help" > "$scratch/start.log" 2>&1 || true
+if [[ ! -s "$scratch/help" ]]; then
+  cat "$scratch/start.log" >&2
+  echo "The help text of the game could not be read." >&2
+  exit 1
+fi
 
 (cd "$scratch/windows" && zip -q -r "$out/openworld-windows.zip" openworld)
 tar -czf "$out/openworld-linux.tar.gz" -C "$scratch/linux" openworld
 {
   echo "Built from commit $(git -C "$game" rev-parse HEAD) on $(date -u '+%Y-%m-%d %H:%M UTC') ($(TZ=Asia/Tokyo date '+%H:%M JST'))."
-  printf '\n## Controls\n\n'
-  cat "$game/CONTROLS.md"
+  printf '\n## Controls and features\n\n```text\n'
+  cat "$scratch/help"
+  echo '```'
   cat <<'NOTES'
 
 ## Start

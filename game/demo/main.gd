@@ -10,10 +10,17 @@ const CONTROLS: PackedStringArray = [
 ]
 ## The hero returns to the start from below this height.
 const LOWEST: float = -20.0
+const LARGEST_FONT: int = 20
+const SMALLEST_FONT: int = 12
+## Ticks that a defeated hero lies there before the next try.
+const REST: int = 150
 
 var stations: Array[DemoStation] = []
+## Everything that can be hit in this scene. Stations reach it through the hero.
+var arena: CombatArena = CombatArena.new()
 
 var _start: Vector3
+var _down: int = 0
 
 @onready var world: SimWorld = $World
 @onready var hero: CharacterBody3D = $Hero
@@ -25,15 +32,18 @@ func _ready() -> void:
 	_start = hero.position
 	var source: PlayerCommandSource = PlayerCommandSource.new()
 	world.register(motor(), source)
+	arena.add(motor().combat)
 	camera.source = source
 	camera.target = hero
 	_load_stations()
 	_write_help()
 	world.ticked.connect(_on_ticked)
+	# A first click would also be an attack.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func motor() -> CharacterMotor:
-	return hero.get_node("Motor") as CharacterMotor
+func motor() -> Fighter:
+	return hero.get_node("Motor") as Fighter
 
 
 ## Cells of a grid around the start, which stays free. The first is straight ahead.
@@ -91,18 +101,44 @@ func _write_help() -> void:
 	lines.append_array(CONTROLS)
 	for station: DemoStation in stations:
 		lines.append_array(station.controls)
-	lines.append_array(["Click: use the mouse, Esc: release it", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
+	lines.append_array(["Esc: release the mouse, click: use it again", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
 	for station: DemoStation in stations:
 		lines.append("%s: %s" % [station.title, station.description])
 	help.text = "\n".join(lines)
+	_fit_help()
 
 
-## Brings back a hero that has left the area. Runs within the tick, like all changes of the game state.
+## Each station adds lines. Makes the font smaller until all of them are on the screen.
+func _fit_help() -> void:
+	var space: float = help.get_viewport_rect().size.y - help.position.y * 2.0
+	var font_size: int = LARGEST_FONT
+	help.add_theme_font_size_override(&"font_size", font_size)
+	while help.get_minimum_size().y > space and font_size > SMALLEST_FONT:
+		font_size -= 1
+		help.add_theme_font_size_override(&"font_size", font_size)
+
+
+## Brings back a hero that has left the area or was defeated. Runs within the tick, like all changes of the
+## game state.
 func _on_ticked(_tick: int) -> void:
-	if hero.global_position.y < LOWEST:
-		hero.global_position = _start
-		hero.reset_physics_interpolation()
-		motor().velocity = Vector3.ZERO
+	var combat: CombatComponent = motor().combat
+	_down = _down + 1 if combat.is_defeated() else 0
+	if _down < REST and hero.global_position.y >= LOWEST:
+		return
+	if _down >= REST:
+		_heal_all()
+	hero.global_position = _start
+	hero.reset_physics_interpolation()
+	motor().velocity = Vector3.ZERO
+
+
+func _heal_all() -> void:
+	var party: PartyFighter = motor() as PartyFighter
+	if party == null:
+		motor().combat.heal(motor().combat.stats.max_health)
+		return
+	for place: int in party.members.size():
+		party.heal(place, party.members[place].stats.max_health)
 
 
 func _unhandled_input(event: InputEvent) -> void:

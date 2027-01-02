@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://demo/block.gd" id="block"]
+
+[node name="Chunk" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, -2, 0)
+script = ExtResource("block")
+size = Vector3(48, 4, 48)
+color = Color(0.43, 0.55, 0.39, 1)
+
+[node name="Cliff" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, 7, 0)
+script = ExtResource("block")
+size = Vector3(30, 14, 30)
+color = Color(0.55, 0.53, 0.5, 1)
+
+[node name="Ledge" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -4, 7.75, 16)
+script = ExtResource("block")
+size = Vector3(6, 1.5, 4)
+color = Color(0.62, 0.6, 0.56, 1)
+
+[node name="LookoutPost" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 11, 15.5, -11)
+script = ExtResource("block")
+size = Vector3(0.5, 3, 0.5)
+color = Color(0.55, 0.4, 0.26, 1)
+
+[node name="LookoutArm" type="StaticBody3D" parent="."]
+transform = Transform3D(0.7074, 0, -0.7068, 0, 1, 0, 0.7068, 0, 0.7074, 11.9, 16.6, -11.9)
+script = ExtResource("block")
+size = Vector3(0.3, 0.5, 2.6)
+color = Color(0.9, 0.75, 0.3, 1)
+
+[node name="GlideSign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 18.2, -11)
+billboard = 1
+font_size = 56
+outline_size = 16
+text = "Run off the edge, then press Space / A to glide to the plateau"

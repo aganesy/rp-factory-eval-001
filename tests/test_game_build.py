@@ -20,6 +20,8 @@ ENGINE = '''if [[ "$*" == *--export-release* ]]; then
   printf '#!/bin/bash\\n%s\\n' "$GAME" > "${@: -1}"; chmod +x "${@: -1}"
 elif [[ "$*" == *--main-pack* ]]; then
   eval "$CHECKED"
+elif [[ "$*" == *write_help.gd* ]]; then
+  printf "$HELP" > "${@: -1}"
 fi
 '''
 # Keeps the assets of one release in a file, like GitHub.
@@ -87,13 +89,12 @@ class Export(Case):
         execute(self.folder / "engine", ENGINE)
         (self.folder / "templates").mkdir()
         (self.folder / "templates/version.txt").write_text("4.8.stable\n")
-        (game / "CONTROLS.md").write_text("Jump with Space.\n")
         for args in (("init", "-q"), ("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q",
                                       "--allow-empty", "-m", "Start")):
             subprocess.run(["git", *args], cwd=self.folder, check=True)
 
     def export(self, folder="out", **env):
-        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", CHECKED="exec sleep 9", GAME_START_SECONDS="0.2")
+        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", HELP="Jump with Space.\n", CHECKED="exec sleep 9", GAME_START_SECONDS="0.2")
         return self.bash("game/tools/export.sh", folder, **{**defaults, **env})
 
     def test_working_game_is_packed_with_notes(self):
@@ -112,8 +113,11 @@ class Export(Case):
                           ("export writes nothing", dict(BROKEN="macOS")),
                           ("game ends", dict(GAME="exit 0")), ("game crashes", dict(GAME="exit 139")),
                           ("game reports an error", dict(GAME="echo 'ERROR: No scene'; exec sleep 9")),
+                          ("help is missing", dict(HELP="")),
                           # A release build does not show this one.
-                          ("script error", dict(CHECKED="echo 'SCRIPT ERROR: Out of bounds'; exec sleep 9"))):
+                          ("script error", dict(CHECKED="echo 'SCRIPT ERROR: Out of bounds'; exec sleep 9")),
+                          ("map reports an error",
+                           dict(CHECKED="[[ $* != *adventure.tscn* ]] || echo 'ERROR: No chunk'; exec sleep 9"))):
             with self.subTest(name):
                 self.assertNotEqual(self.export(name.replace(" ", "-"), **env).returncode, 0)
                 self.assertFalse((self.folder / name.replace(" ", "-") / "notes.md").exists())

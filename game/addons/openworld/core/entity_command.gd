@@ -2,7 +2,10 @@ class_name EntityCommand
 extends RefCounted
 ## What an entity wants to do in one physics tick. Players, AI and tests produce the same data.
 
-enum Action { JUMP = 1, SPRINT = 2, ATTACK = 4, SKILL = 8, BURST = 16, INTERACT = 32 }
+enum Action {
+	JUMP = 1, SPRINT = 2, ATTACK = 4, SKILL = 8, BURST = 16, INTERACT = 32, DODGE = 64,
+	SWITCH_1 = 128, SWITCH_2 = 256, SWITCH_3 = 512, SWITCH_4 = 1024,
+}
 
 ## Direction on the ground relative to the view. Its length is at most 1.
 var move: Vector2 = Vector2.ZERO:

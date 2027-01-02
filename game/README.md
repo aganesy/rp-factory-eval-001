@@ -24,6 +24,10 @@ Each feature has its own area, a scene in `demo/stations/`. To add one, put
 and fill in its title and description. The game finds it by itself, so no other
 file changes.
 
+The gate of the last area leads to a small game on a streamed map, in
+`demo/adventure/`. To make a game of your own, read the
+[guide](addons/openworld/GUIDE.md).
+
 `godot.sh` verifies the download with the checksum in the script and keeps it
 in `~/.cache/openworld-godot`. Set `GODOT_CACHE` to use another folder. To move
 to a new version, change `version` and `sha512` together.
@@ -53,6 +57,10 @@ A test fails on a failed check, on any engine or script error, without any
 check, and after 60 seconds. If the error is the expected result, call
 `expect_error("part of its text")` after it.
 
+`tests/test_replay.gd` plays each station at random, loads the last save and plays
+the same again. If it fails after you have added a station, `_export_state` or
+`_restore_state` leaves something out.
+
 ## Build
 
 The workflow `.github/workflows/game-build.yml` exports the default branch
@@ -64,7 +72,7 @@ If the export fails or the game does not run, the last build stays there.
 
 The first export downloads 1.3 GB of export templates and keeps 300 MB of them.
 `templates.sh` verifies them like `godot.sh`. Change the version in both files.
-Describe new controls in `CONTROLS.md`, which the release notes include.
+The release notes show the help text of the main scene.
 
 ## Rules
 
