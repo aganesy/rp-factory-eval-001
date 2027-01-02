@@ -253,6 +253,17 @@ func test_hold_stops_attacks_and_ends() -> void:
 	equal(target.combat.act, CombatComponent.Act.ATTACK)
 
 
+func test_shorter_hold_does_not_cut_a_longer_one() -> void:
+	reaction(&"freeze", ice, water).hold_time = 1.0
+	reaction(&"stun", ice, fire).hold_time = 0.1
+	strike(target, ice)
+	strike(target, water)
+	strike(target, ice)
+	strike(target, fire)
+	play(30)
+	check(target.combat.elements.is_held())
+
+
 func test_defeat_and_dodge_leave_no_element() -> void:
 	target.combat.health = 1.0
 	strike(target, fire)
