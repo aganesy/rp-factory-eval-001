@@ -46,6 +46,16 @@ class RateLimit(unittest.TestCase):
                     pr.run("gh", "api", "user")
                 self.assertEqual(caught.exception.until, NOW + wait)
 
+    def test_short_limit_does_not_wait_for_the_hourly_reset(self):
+        left = "X-RateLimit-Remaining: 4000", f"X-RateLimit-Reset: {NOW + 3000}"
+        for headers, message, wait in ((left, "gh: You have exceeded a secondary rate limit", 60),
+                                       ((*left, "Retry-After: 120"), "gh: failed", 121)):
+            with self.subTest(wait=wait):
+                self.limited("403 Forbidden", *headers, message=message)
+                with self.assertRaises(pr.RateLimited) as caught:
+                    pr.run("gh", "api", "user")
+                self.assertEqual(caught.exception.until, NOW + wait)
+
     def test_ordinary_refusal_is_no_rate_limit(self):
         self.limited("403 Forbidden", "X-RateLimit-Remaining: 4000", f"X-RateLimit-Reset: {NOW + 900}")
         with self.assertRaises(pr.Error) as caught:

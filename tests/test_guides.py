@@ -9,6 +9,8 @@ import pr
 CLAUDE = Path(__file__).resolve().parents[1] / ".claude"
 SKILL = CLAUDE / "skills/pr-factory"
 GUIDES = [SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))]
+# Options of scripts/route.py and of the Claude CLI.
+OTHERS = {"--dry-run", "--apply", "--permission-mode", "--cloud"}
 
 
 def parsers():
@@ -38,6 +40,17 @@ class Guides(unittest.TestCase):
                     self.assertLessEqual(set(re.findall(r"(?<!\S)--[a-z][a-z-]*", command)), known)
                     found += 1
         self.assertGreater(found, 50)  # Otherwise the guides changed their notation and this test checks nothing.
+
+    def test_options_named_on_their_own_exist(self):
+        top, operations = parsers()
+        known = OTHERS.union(*(x._option_string_actions for x in (top, *operations.values())))
+        found = 0
+        for guide in GUIDES:
+            for quote in re.findall(r"`(--[a-z][^`]*)`", guide.read_text(encoding="utf-8")):
+                with self.subTest(guide=guide.name, quote=quote):
+                    self.assertLessEqual(set(re.findall(r"(?<!\S)--[a-z][a-z-]*", quote)), known)
+                    found += 1
+        self.assertGreater(found, 20)
 
     def test_links_lead_to_a_file_and_heading(self):
         for guide in GUIDES:

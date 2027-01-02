@@ -17,6 +17,8 @@ class StaticWorkflows(unittest.TestCase):
                 Path(folder, name).mkdir(parents=True)
             shutil.copy(ROOT / SCRIPTS / "setup_ci.py", Path(folder, SCRIPTS))
             shutil.copy(ROOT / ".github/pr-factory/static.sh", Path(folder, ".github/pr-factory"))
+            Path(folder, "game/tools").mkdir(parents=True)
+            Path(folder, "game/tools/check.sh").write_text(f"exit {int(not rules.get('game', True))}\n", encoding="utf-8")
             for name in ("workflows", "guides"):
                 Path(folder, f"tests/test_{name}.py").write_text(TEST.format(rules.get(name, True)), encoding="utf-8")
             Path(folder, ".github/workflows/good.yml").write_text(WORKFLOW, encoding="utf-8")
@@ -42,3 +44,6 @@ class StaticWorkflows(unittest.TestCase):
                 result = self.check(WORKFLOW, **{name: False})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(f"test_{name}", result.stderr)
+
+    def test_broken_game_script_fails(self):
+        self.assertNotEqual(self.check(WORKFLOW, game=False).returncode, 0)
