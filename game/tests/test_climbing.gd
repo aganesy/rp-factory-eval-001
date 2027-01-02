@@ -124,6 +124,20 @@ func test_stops_at_the_side_and_turns_into_a_corner() -> void:
 	near(absf(motor.heading), PI / 2, 0.01, "faces the other wall")
 
 
+func test_slanted_way_beside_the_edge_takes_no_hold() -> void:
+	var slanted: Vector2 = Vector2(-0.1, -1)
+	place(Vector3(2.05, 0, 0.5))
+	await play(30, slanted)
+	check(at().x > 2.0, "not beside the wall any more: %s" % at())
+	equal(motor.state, &"ground")
+	await play(10, slanted, JUMP)
+	check(height() > 0.5, "cannot jump")
+	place(Vector3(2.05, 3, 0.4))
+	motor.grounded = false
+	await play(60, slanted)
+	near(height(), 0.0, 0.01, "hangs in the air")
+
+
 func test_goes_around_a_round_wall_without_leaving_it() -> void:
 	var column: StaticBody3D = StaticBody3D.new()
 	var holder: CollisionShape3D = CollisionShape3D.new()
