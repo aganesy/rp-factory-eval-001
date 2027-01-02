@@ -216,6 +216,32 @@ func test_late_jump_still_works_after_loading() -> void:
 	equal(count(&"jumped"), 1)
 
 
+func test_sprint_jump_keeps_its_speed() -> void:
+	await play(40, FORWARD, SPRINT)
+	await play(20, FORWARD, SPRINT | JUMP)
+	check(not motor.grounded)
+	near(speed(), motor.settings.sprint_speed)
+
+
+func test_stands_only_on_a_slope_below_the_configured_limit() -> void:
+	slope(30.0)
+	for limit: float in [35.0, 25.0]:
+		motor.settings.max_slope = deg_to_rad(limit)
+		motor.velocity = Vector3.ZERO
+		motor.body().global_position = Vector3(0, 6, -9)
+		await play(60)
+		equal(motor.grounded, limit > 30.0, "limit %d" % limit)
+
+
+func test_only_a_state_with_a_higher_priority_interrupts() -> void:
+	motor.add_state(EagerState.new(&"equal", 0))
+	await play(3)
+	equal(motor.state, &"ground")
+	motor.add_state(EagerState.new(&"higher", 1))
+	await play(1)
+	equal(motor.state, &"higher")
+
+
 func spawn(id: StringName, shape: Shape3D = null) -> CharacterMotor:
 	var body: CharacterBody3D = CharacterBody3D.new()
 	var holder: CollisionShape3D = CollisionShape3D.new()
@@ -269,3 +295,27 @@ func slope(degrees: float) -> void:
 	var up: Vector3 = Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(degrees))
 	var along: Vector3 = Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(degrees))
 	block(Vector3(0, 0, -2) + along * 10.0 - up * 0.5, Vector3(6, 1, 20), degrees)
+
+
+## Can always start and never ends by itself.
+class EagerState:
+	extends MovementState
+
+	var _own_name: StringName
+	var _own_priority: int
+
+	func _init(own_name: StringName, own_priority: int) -> void:
+		_own_name = own_name
+		_own_priority = own_priority
+
+	func _name() -> StringName:
+		return _own_name
+
+	func _priority() -> int:
+		return _own_priority
+
+	func _can_start(_motor: CharacterMotor, _command: EntityCommand) -> bool:
+		return true
+
+	func _step(_motor: CharacterMotor, _command: EntityCommand, _delta: float) -> bool:
+		return true
