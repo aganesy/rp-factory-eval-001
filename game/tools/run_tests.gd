@@ -10,6 +10,8 @@ const SECONDS: float = 60.0
 var _errors: Errors = Errors.new()
 var _passed: int = 0
 var _failed: int = 0
+var _running: String = ""
+var _finished: bool = false
 
 
 func _initialize() -> void:
@@ -30,7 +32,15 @@ func _run() -> void:
 	if _passed + _failed == 0:
 		print("No tests found.")
 	OS.remove_logger(_errors)
+	_finished = true
 	quit(0 if _failed == 0 and _passed > 0 else 1)
+
+
+## A test that ends the game would skip all tests after it, and the run would still succeed.
+func _finalize() -> void:
+	if not _finished:
+		_report(_running, ["ended the run before all tests were done"])
+		quit(1)
 
 
 func _run_file(file: String) -> void:
@@ -55,6 +65,7 @@ func _run_file(file: String) -> void:
 
 
 func _run_test(title: String, test: GameTestCase, method: String) -> void:
+	_running = title
 	test.tree = self
 	test.take_errors = _errors.take
 	var state: Dictionary[String, bool] = {"done": false}
