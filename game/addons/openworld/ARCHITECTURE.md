@@ -92,7 +92,10 @@ A state that needs free hands also checks `motor.is_free`.
 closes it at the next press, on the ground or without stamina. An `Updraft` node
 lifts gliders. A `StateVisual` shows a model only during one state.
 
-`OrbitCamera` follows a character and gives its view to the command source.
+`OrbitCamera` follows a character and gives its view to the command source. It
+stays in front of collision shapes only. Leaves and the like have none and could
+hide the character, so let their material fade out near the camera, as in
+`demo/adventure/tree.tscn`.
 
 ## Let a character fight
 

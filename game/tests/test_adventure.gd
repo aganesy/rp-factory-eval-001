@@ -138,6 +138,15 @@ func test_each_message_stays_for_three_seconds() -> void:
 	near(message.modulate.a, 0.0)
 
 
+func test_crown_of_a_tree_does_not_hide_the_hero() -> void:
+	var tree_scene: Node = add((load("res://demo/adventure/tree.tscn") as PackedScene).instantiate())
+	var leaves: BaseMaterial3D = ((tree_scene.get_node("Crown") as MeshInstance3D).mesh as PrimitiveMesh).material
+	check(leaves.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED)
+	# Up to this distance from the camera nothing of it can be seen.
+	check(leaves.distance_fade_min_distance >= (game.get_node("Camera") as OrbitCamera).settings.distance)
+	check(leaves.distance_fade_max_distance > leaves.distance_fade_min_distance)
+
+
 func test_every_chunk_loads_and_its_entities_are_unique() -> void:
 	var ids: Dictionary[StringName, bool] = {}
 	check(game.streamer.manifest.chunks.size() >= 16)
