@@ -116,6 +116,9 @@ All fighters that can hit each other belong to one `CombatArena`:
   `DamageFormula` and set `arena.formula`.
 - The normal attacks in `combo` follow each other when attack is pressed again.
   An attack hits a target once, and its own team only with `hits_own_team`.
+- During its warning an attack turns to the held direction. Without one it
+  turns at once to the closest opponent within `aim_distance` metres. Set that
+  on the `Fighter` of the player. It is 0 by default, which means off.
 - A dodge costs stamina if the fighter has a `Stamina` node. To pay in another
   way, set `combat.spend_stamina` to a function that takes the cost and returns
   whether it was paid.

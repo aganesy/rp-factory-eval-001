@@ -47,6 +47,29 @@ func test_attack_can_be_aimed_during_its_warning_only() -> void:
 	near(hero.heading, aimed)
 
 
+func test_attack_without_a_direction_turns_to_the_closest_opponent() -> void:
+	await stand_beside_target()
+	hero.heading = PI / 2.0  # The target is behind it.
+	await play([ATTACK] + wait(30))
+	check(hits() == 1, "the attack went elsewhere, heading %f" % hero.heading)
+
+
+func test_held_direction_decides_over_the_closest_opponent() -> void:
+	await stand_beside_target()
+	await play([ATTACK] + wait(30), FORWARD)
+	equal(hits(), 0)
+	near(hero.heading, 0.0)
+
+
+func test_attack_does_not_turn_without_the_setting_or_an_opponent_near() -> void:
+	for distance: float in [0.0, 1.0]:
+		hero.aim_distance = distance
+		await stand_beside_target()
+		await play([ATTACK] + wait(30))
+		equal(hits(), 0, "distance %f" % distance)
+		near(hero.heading, 0.0)
+
+
 func test_attack_and_dodge_start_only_on_the_ground() -> void:
 	await play([EntityCommand.Action.JUMP, 0, 0, 0, 0, ATTACK, 0, DODGE, SKILL])
 	equal([hero.state, hero.combat.act, hero.combat.skill_cooldown], [&"air", CombatComponent.Act.NONE, 0.0])
@@ -156,6 +179,18 @@ func test_attack_area_is_visible_only_before_and_during_the_hit() -> void:
 	await play([SKILL, 0, 0])
 	check(shown.visible)
 	near(shown.get_aabb().size.x * shown.scale.x, hero.skill.hit_radius * 2.0, 0.01, "as wide as the hit")
+
+
+## The hero looks to -z and the target is at its right. At its left the next one would be as close.
+func stand_beside_target() -> void:
+	hero.body().global_position = target.combat.body.global_position + Vector3(-1.5, 0, 0)
+	hero.heading = 0.0
+	target.combat.health = target.combat.stats.max_health
+	await play(wait(5))
+
+
+func hits() -> int:
+	return int(target.combat.health < target.combat.stats.max_health)
 
 
 func wait(count: int) -> Array:

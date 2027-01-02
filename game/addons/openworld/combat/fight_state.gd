@@ -31,12 +31,24 @@ func _step(motor: CharacterMotor, command: EntityCommand, delta: float) -> bool:
 		motor.steer(Vector3.ZERO, motor.settings.acceleration, delta)
 		# The warning is the time to aim.
 		if combat.is_warning():
-			motor.turn_to(motor.direction(command), delta)
+			var wanted: Vector3 = motor.direction(command)
+			if wanted.is_zero_approx():
+				_face_opponent(motor as Fighter)
+			motor.turn_to(wanted, delta)
 	if motor.grounded:
 		motor.walk(delta)
 	else:
 		motor.fall(delta)
 	return not combat.moves_freely()
+
+
+## Turns at once, because a short warning leaves no time for a turn from behind.
+func _face_opponent(fighter: Fighter) -> void:
+	var arena: CombatArena = fighter.combat.arena
+	var opponent: CombatComponent = arena.closest_opponent(fighter.combat, fighter.aim_distance) if arena else null
+	if opponent:
+		var way: Vector3 = opponent.body.global_position - fighter.body().global_position
+		fighter.turn_to(Vector3(way.x, 0.0, way.z), INF)
 
 
 func _combat(motor: CharacterMotor) -> CombatComponent:

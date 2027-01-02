@@ -30,6 +30,7 @@ shape = SubResource("shape")
 script = ExtResource("1")
 members = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6")])
 stamina = NodePath("Stamina")
+aim_distance = 3.0
 id = &"hero"
 
 [node name="Stamina" type="Node" parent="Motor"]
