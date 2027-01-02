@@ -57,13 +57,20 @@ func save_game() -> bool:
 	return result == SaveGame.Result.OK
 
 
+## Returns whether it worked. In place of a damaged save it loads the one before. A newer one is only reported,
+## because the player may still have the version of the game that wrote it.
 func load_game() -> bool:
 	if not has_save():
 		show_message("Nothing saved yet")
 		return false
-	var done: bool = saves.load_slot(SLOT) == SaveGame.Result.OK
-	show_message("Loaded" if done else "Not loaded: " + saves.error)
-	return done
+	var result: SaveGame.Result = saves.load_slot(SLOT)
+	_may_replace = result == SaveGame.Result.DAMAGED and saves.inspect(SLOT, true) == SaveGame.Result.OK
+	if _may_replace:
+		result = saves.load_slot(SLOT, true)
+		show_message("The last save is damaged. Loaded the one before")
+	else:
+		show_message("Loaded" if result == SaveGame.Result.OK else "Not loaded: " + saves.error)
+	return result == SaveGame.Result.OK
 
 
 func has_save() -> bool:

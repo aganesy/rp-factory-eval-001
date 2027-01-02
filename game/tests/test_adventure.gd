@@ -151,6 +151,34 @@ func test_damaged_save_is_replaced_only_when_asked_again() -> void:
 	check(game.load_game())
 
 
+func test_damaged_save_falls_back_to_the_one_before() -> void:
+	var message: Label = game.get_node("Hud/Message") as Label
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	var first: Vector3 = game.hero.global_position
+	check(game.save_game())
+	game.hero.global_position += Vector3(3, 0, 0)
+	check(game.save_game())
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	check(game.load_game())
+	expect_error("is no save")
+	check(game.hero.global_position.distance_to(first) < 0.05, "hero at %s" % game.hero.global_position)
+	check("damaged" in message.text, message.text)
+	check(game.save_game(), "the player knows already that the save is damaged")
+	check(game.load_game())
+	equal(message.text, "Loaded")
+
+
+func test_save_of_a_newer_game_is_not_passed_over() -> void:
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	check(game.save_game())
+	check(game.save_game())
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"format": 99}\n{}')
+	check(not game.load_game())
+	expect_error("has format 99")
+	check(not game.save_game(), "replaced without asking")
+	expect_error("has format 99")
+
+
 func test_chest_opens_once_for_a_near_hero_after_its_guards() -> void:
 	game.streamer.ensure_ground(Vector3(-96, 0, 0))
 	var chunk: Node3D = game.streamer.find_chunk(Vector2i(-2, 0))
