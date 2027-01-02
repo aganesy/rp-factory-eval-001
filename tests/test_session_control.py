@@ -14,6 +14,7 @@ def ticket(slot, generation=1, token=None):
 class FakeGitHub:
     """Keep one coordination Draft and its comments in memory, including the launcher's updates."""
     base, repo, me = "main", "example/project", "operator"
+    dropping = False  # Answer writes without keeping them.
 
     def __init__(self):
         data = dict(host="native-cloud", head="a" * 40, generation=[1, 1], active={}, policy="p", bots=[],
@@ -25,7 +26,7 @@ class FakeGitHub:
 
     def api(self, suffix, method="GET", payload=None):
         assert suffix == "/pulls/3", suffix
-        if method == "PATCH":
+        if method == "PATCH" and not self.dropping:
             self.pull.update(payload)
         return dict(self.pull)
 
@@ -207,6 +208,21 @@ class Control(unittest.TestCase):
     def test_unchanged_roster_can_be_confirmed_again(self):
         self.start()
         self.assertEqual(self.control(activate=[1, 2])["active"], [1, 2])
+
+    def test_change_that_github_did_not_keep_is_not_reported_as_done(self):
+        self.join(1)
+        mode = [ticket(1) + "=acceptEdits"]
+        for message, options in (("stop not confirmed", dict(stop=True)), ("drain not confirmed", dict(drain=True)),
+                                 ("roster update not confirmed", dict(activate=[1], worker_mode=mode)),
+                                 ("roster update not confirmed", dict(retire=1, stopped=True)),
+                                 ("switch request not confirmed", dict(approval_required=ticket(2)))):
+            with self.subTest(options):
+                self.github.dropping = True
+                with self.assertRaisesRegex(ValueError, message):
+                    self.control(**options)
+                self.github.dropping = False
+        # The same call succeeds once GitHub keeps the change.
+        self.assertEqual(self.control(activate=[1], worker_mode=mode)["active"], [1])
 
 
 if __name__ == "__main__":
