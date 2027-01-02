@@ -97,6 +97,7 @@ func test_better_state_ends_an_attack_but_not_the_cooldown() -> void:
 
 
 func test_defeated_character_stays_down_until_it_is_healed() -> void:
+	hero.set("members", [hero.get("members")[0]] as Array[PartyMember])  # Nobody takes over.
 	hero.combat.lose_health(5000.0, &"trap", &"spikes")
 	await play(wait(10), FORWARD)
 	equal(hero.state, &"fight")

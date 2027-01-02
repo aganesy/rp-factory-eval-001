@@ -10,6 +10,7 @@ and saves. Networking itself is not part of the framework.
 | `presentation/` | Cameras, visuals, audio and UI. |
 | `movement/` | Walking, jumping, climbing, stamina and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
+| `party/` | Characters that take turns in one body. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | `elements/` | Elements on a target and their reactions. |
 | any other | More gameplay, such as quests. |
@@ -116,6 +117,20 @@ All fighters that can hit each other belong to one `CombatArena`:
   `CombatComponent` directly. See `demo/training_target.gd`.
 
 The station `demo/stations/20_combat.tscn` shows it in the main scene.
+
+## Play a party
+
+Use `PartyFighter` in place of `Fighter` and list up to four `PartyMember`
+resources. They take turns in one body:
+
+- A switch changes only who fights. Position, motion, the way to move and the
+  stamina stay, so a switch on a wall or in the air goes on there. It ends an
+  attack at once and is refused during a dodge.
+- Each character keeps its health and cooldown, which runs on while it waits.
+  Change the health of others with `heal`, and read it with `health_of`.
+- A defeated character is replaced at once by the next living one. `happened`
+  reports `switched`, and `party_defeated` when nobody is left.
+- `PartyFigure` and `PartyBar` show the character in the field and the party.
 
 ## Add elements and reactions
 

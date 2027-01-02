@@ -64,9 +64,6 @@ func heal(place: int, amount: float) -> void:
 
 func _step(command: EntityCommand, delta: float) -> void:
 	switch_cooldown = maxf(switch_cooldown - delta, 0.0)
-	for place: int in members.size():
-		if place != active:
-			_skill_cooldowns[place] = maxf(_skill_cooldowns[place] - delta, 0.0)
 	if combat.is_defeated():
 		_replace_defeated()
 	else:
@@ -76,6 +73,10 @@ func _step(command: EntityCommand, delta: float) -> void:
 			if pressed & SWITCHES[place] and can_switch_to(place):
 				_enter_field(place)
 				break
+	# After the switch, so that every cooldown runs once per tick.
+	for place: int in members.size():
+		if place != active:
+			_skill_cooldowns[place] = maxf(_skill_cooldowns[place] - delta, 0.0)
 	super(command, delta)
 
 
