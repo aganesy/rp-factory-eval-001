@@ -1,6 +1,7 @@
 import contextlib
 import io
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,7 +41,7 @@ class Route(unittest.TestCase):
     def test_modified_or_duplicate_block_is_left_alone(self):
         self.apply()
         block = self.doc.read_bytes()
-        for changed in (block.replace(b"Clarify", b"Skip"), block + block, route.END.encode()):
+        for changed in (block.replace(b"Clarify", b"Skip"), block + block, route.MARK.encode(), route.END.encode()):
             with self.subTest(changed=changed[-40:]):
                 self.doc.write_bytes(changed)
                 with self.assertRaisesRegex(ValueError, "modified or duplicate"):
@@ -54,6 +55,36 @@ class Route(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlink"):
             self.apply()
         self.assertEqual(other.read_bytes(), b"Untouched\n")
+
+    def test_folder_in_place_of_the_file_is_refused(self):
+        self.doc.mkdir()
+        with self.assertRaisesRegex(ValueError, "non-file"):
+            self.apply()
+
+    def test_block_starts_a_new_file_and_follows_a_blank_line_otherwise(self):
+        for original, start in ((b"", b""), (b"No line end", b"No line end\n\n")):
+            with self.subTest(original=original):
+                self.doc.write_bytes(original)
+                self.apply()
+                self.assertTrue(self.doc.read_bytes().startswith(start + route.MARK.encode()))
+
+    def command(self, *options):
+        return subprocess.run([sys.executable, "-B", route.__file__, *options], cwd=self.root, capture_output=True, text=True)
+
+    def test_command_writes_only_when_asked_to(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        for options, written in (((), False), (("--dry-run",), False), (("--dry-run", "--apply"), False), (("--apply",), True)):
+            with self.subTest(options=options):
+                result = self.command(*options)
+                self.assertEqual(self.doc.exists(), written)
+                self.assertEqual(result.returncode, 2 if len(options) == 2 else 0, result.stderr)
+
+    def test_command_explains_a_refusal_without_a_traceback(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.doc.mkdir()
+        result = self.command("--apply")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "refusing symlink or non-file: CLAUDE.md\n")
 
     def test_only_the_checkout_root_is_accepted(self):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
