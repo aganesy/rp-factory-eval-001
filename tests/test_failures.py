@@ -154,6 +154,52 @@ class ScheduledFailure(unittest.TestCase):
         self.assertEqual(self.github.pulls, {})
 
 
+class MonitoredFinding(unittest.TestCase):
+    """A scan names each report with an event key. The same report must not open a second fix."""
+    FIRST, SECOND = "1" * 32, "2" * 32
+
+    def setUp(self):
+        self.github = FakeGitHub()
+
+    def report(self, event, **fields):
+        return self.github.draft(dict(dict(key="repair-export", title="Repair the export", goal="Keep one export",
+                                           done="The test passes", fix=True, event=event), **fields))
+
+    def close(self, n):
+        self.github.pulls[n].update(state="closed", draft=False, merged_at="2026-01-01T00:00:00Z", merge_commit_sha=RUN)
+
+    def test_repeated_report_joins_the_open_fix(self):
+        self.assertTrue(self.report(self.FIRST)["created"])
+        self.report(self.FIRST)
+        self.assertEqual(self.github.comments, {})
+        for goal in ("Keep one export", "Still two exports"):
+            again = self.report(self.SECOND, goal=goal)
+            self.assertEqual((again["created"], again["number"]), (False, 1))
+        # The second report is noted once, so that its event counts as handled later.
+        self.assertEqual([c["body"] for c in self.github.comments[1]],
+                         [f"<!-- pr-factory event {self.SECOND} -->\nDetected again · Keep one export"])
+
+    def test_report_that_a_closed_fix_handled_opens_nothing(self):
+        self.report(self.FIRST)
+        self.report(self.SECOND)
+        self.close(1)
+        for event in (self.FIRST, self.SECOND):
+            again = self.report(event)
+            self.assertEqual((again["created"], again.get("handled"), again["number"]), (False, True, 1))
+        self.assertEqual(len(self.github.pulls), 1)
+
+    def test_new_report_after_the_fix_opens_a_linked_pr(self):
+        self.report(self.FIRST)
+        self.close(1)
+        for created in (True, False):
+            again = self.report(self.SECOND)
+            self.assertEqual((again["created"], again["number"]), (created, 2))
+        body = self.github.pulls[2]["body"]
+        self.assertIn("Recurrence of #1\n", body)
+        self.assertIn(f"<!-- pr-factory event {self.SECOND} -->", body.splitlines())
+        self.assertIn(pr.VERIFY, pr.tags(self.github.pulls[2]))
+
+
 class Records(unittest.TestCase):
     def setUp(self):
         self.github = FakeGitHub()
