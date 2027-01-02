@@ -16,6 +16,7 @@ var _start: Vector3
 var _down: int = 0
 var _may_replace: bool = false
 var _save_due: bool = false
+var _fading: Tween
 
 @onready var world: SimWorld = $World
 @onready var streamer: WorldStreamer = $Streamer
@@ -89,8 +90,10 @@ func has_save() -> bool:
 func show_message(text: String) -> void:
 	_message.text = text
 	_message.modulate.a = 1.0
-	var tween: Tween = _message.create_tween()
-	tween.tween_property(_message, "modulate:a", 0.0, 1.0).set_delay(3.0)
+	if _fading:
+		_fading.kill()
+	_fading = _message.create_tween()
+	_fading.tween_property(_message, "modulate:a", 0.0, 1.0).set_delay(3.0)
 
 
 func _on_chunk_loaded(_key: Vector2i, chunk: Node3D) -> void:
