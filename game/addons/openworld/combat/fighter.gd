@@ -13,6 +13,8 @@ const FOOT: float = 0.1
 @export var combo: Array[AttackData] = []
 @export var skill: AttackData
 @export var dodge: DodgeData
+## An attack without a held direction turns at once to the closest opponent within this many metres. 0 is off.
+@export_range(0.0, 100.0, 0.1, "or_greater") var aim_distance: float = 0.0
 
 var combat: CombatComponent
 
