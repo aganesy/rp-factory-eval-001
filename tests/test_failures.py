@@ -97,6 +97,40 @@ class ScheduledFailure(unittest.TestCase):
                 self.assertIn(f"Recurrence of #{number}", self.github.pulls[2]["body"])
         self.assertEqual(len(self.github.pulls), 2)
 
+    def test_failure_that_returns_twice_is_linked_to_its_last_fix(self):
+        for number in (1, 2):
+            self.assertEqual(self.report()["number"], number)
+            self.merge(number, RUN)
+        # Another PR in between must not take the place of the last fix.
+        self.github.pulls[3] = dict(self.github.pulls[1], number=3, head=dict(ref="pr-factory/other", sha=BASE))
+        again = self.report(LATER)
+        self.assertEqual((again["created"], again["number"]), (True, 4))
+        self.assertIn("Recurrence of #2\n", self.github.pulls[4]["body"])
+        self.assertEqual(len({p["head"]["ref"] for p in self.github.pulls.values()}), 4)
+
+    def test_recurrence_of_a_long_key_keeps_a_valid_branch(self):
+        # Two long keys with the same start must not meet in one branch.
+        branches = set()
+        for key in ("k" * 80, "k" * 79 + "x"):
+            spec = dict(key=key, title="Repair", goal="Goal", done="Done", fix=True)
+            number = self.github.draft(spec)["number"]
+            self.merge(number, RUN)
+            self.github.pulls[number]["number"] = 1  # The same suffix for both.
+            again = self.github.draft(spec)
+            self.assertTrue(again["created"])
+            branch = self.github.pulls[again["number"]]["head"]["ref"]
+            self.assertRegex(branch.removeprefix(pr.PREFIX), rf"^{pr.KEY.pattern}$")
+            branches.add(branch)
+        self.assertEqual(len(branches), 2)
+
+    def test_closed_pr_of_another_author_is_no_earlier_fix(self):
+        number = self.report()["number"]
+        self.merge(number, RUN)
+        self.github.pulls[number]["user"] = dict(login="stranger")
+        with self.assertRaisesRegex(pr.Error, "unexpected closed PR"):
+            self.report()
+        self.assertEqual(len(self.github.pulls), 1)
+
     def test_closed_duplicate_counts_as_handled_while_the_kept_pr_is_open(self):
         number = self.report()["number"]
         self.github.pulls[number]["state"] = "closed"
