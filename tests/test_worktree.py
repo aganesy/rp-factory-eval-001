@@ -126,6 +126,15 @@ class Ready(Worktree):
         self.assertEqual(self.worker.dispatched, [(7, sha, True, False, sha)])
         self.assertEqual(self.worker.names, {pr.MARK, "P2", "slot:2", pr.REVIEW, pr.DISPATCH})
 
+    def test_draft_stays_taken_until_github_shows_it_as_ready(self):
+        sha = self.change()
+        with patch.object(self.worker, "confirm_transition", side_effect=pr.Error("not confirmed")) as confirm, \
+                self.assertRaisesRegex(pr.Error, "not confirmed"):
+            self.ready(dispatch=True)
+        confirm.assert_called_once_with(7, sha, False)
+        self.assertIn(pr.WORK, self.worker.names)
+        self.assertEqual(self.worker.dispatched, [])
+
     def test_project_with_its_own_ci_gets_no_dispatch(self):
         self.change()
         self.assertIn("not dispatched", self.ready()["ci"])
@@ -226,6 +235,21 @@ class Checkout(Worktree):
         self.git(self.folder, "checkout", "-q", "--detach", self.claim)
         with self.assertRaisesRegex(pr.Error, "do not replace"):
             self.worker.checkout(7, 2, self.claim)
+
+    def test_worktree_on_a_branch_is_not_reused(self):
+        self.git(self.folder, "checkout", "-q", "-b", "mine")
+        with self.assertRaisesRegex(pr.Error, "do not replace"):
+            self.worker.checkout(7, 2, self.claim)
+
+    def test_link_out_of_the_project_is_not_followed(self):
+        folders, outside = self.folder.parent, self.root / "outside"
+        folders.rename(outside)
+        folders.symlink_to(outside)
+        before = sorted(outside.iterdir())
+        for sha in (self.claim, "f" * 40):
+            with self.subTest(sha=sha[:12]), self.assertRaisesRegex(pr.Error, "unsafe worktree path"):
+                self.worker.checkout(7, 2, sha, dict(branch=BRANCH))
+        self.assertEqual(sorted(outside.iterdir()), before)
 
     def test_worktree_that_lost_the_claim_is_not_reused(self):
         self.git(self.folder, "checkout", "-q", "--detach", "origin/main")
