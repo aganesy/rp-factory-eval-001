@@ -221,6 +221,40 @@ func test_saved_state_covers_present_and_absent_chunks() -> void:
 	equal(world.find_entity(&"chest").count, 7)
 
 
+func test_older_save_knows_nothing_of_chunks_that_came_later() -> void:
+	world.automatic = false
+	_grid(8, {Vector2i(6, 0): [&"far_chest", &"crate"]})
+	await _settle(Vector3.ZERO)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(streamer.export_state()))
+	await _settle(Vector3(6 * SIZE, 0.0, 0.0))
+	world.find_entity(&"far_chest").count = 99
+	world.find_entity(&"crate").free()
+	await _settle(Vector3.ZERO)
+	streamer.restore_state(saved)
+	await _settle(Vector3(6 * SIZE, 0.0, 0.0))
+	equal(world.find_entity(&"far_chest").count, 0, "it kept what happened after the save")
+	check(world.find_entity(&"crate") != null, "it was removed only after the save")
+
+
+func test_chunk_says_that_it_leaves_while_it_is_still_there() -> void:
+	_grid(8)
+	await _settle(Vector3.ZERO)
+	var present: Array[bool] = []
+	streamer.chunk_unloading.connect(func(_key: Vector2i, chunk: Node3D) -> void: present.append(chunk.is_inside_tree()))
+	await _settle(Vector3(8 * SIZE, 0.0, 0.0))
+	check(Vector2i.ZERO in unloads)
+	check(not present.is_empty() and false not in present)
+
+
+func test_world_can_lie_anywhere() -> void:
+	streamer.position = Vector3(1000.0, 5.0, -500.0)
+	_grid(2)
+	check(streamer.ensure_ground(streamer.position))
+	check(streamer.find_chunk(Vector2i.ZERO) != null)
+	await _settle(streamer.position + Vector3(SIZE, 0.0, 0.0))
+	equal(streamer.find_chunk(Vector2i(1, 0)).global_position, streamer.position + Vector3(SIZE, 0.0, 0.0))
+
+
 func test_missing_and_broken_chunks_are_reported_once_and_the_rest_loads() -> void:
 	_grid(1)
 	streamer.manifest.chunks[Vector2i(1, 0)] = _folder + "/missing.tscn"
