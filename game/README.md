@@ -64,7 +64,7 @@ If the export fails or the game does not run, the last build stays there.
 
 The first export downloads 1.3 GB of export templates and keeps 300 MB of them.
 `templates.sh` verifies them like `godot.sh`. Change the version in both files.
-Describe new controls in `CONTROLS.md`, which the release notes include.
+The release notes show the help text of the main scene.
 
 ## Rules
 
