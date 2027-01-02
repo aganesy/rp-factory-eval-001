@@ -186,6 +186,12 @@ class Report(unittest.TestCase):
                 if moment == "record":
                     self.assertNotIn(pr.WATCH, github.labelled)
 
+    def test_rework_during_the_review_keeps_it_pending(self):
+        github = FakeGitHub(pr.REVIEW, unlabel=lambda github: github.fields.update(draft=True))
+        with self.assertRaisesRegex(pr.Error, "changed during"):
+            github.report(1, 2, SHA, "review", "Clean")
+        self.assertIn(pr.REVIEW, github.labelled)
+
     def refused(self, github, slot, sha, kind):
         labels = set(github.labelled)
         with self.assertRaises(pr.Error):
