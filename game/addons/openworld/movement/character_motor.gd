@@ -9,6 +9,8 @@ extends SimEntity
 const LONG_AGO: float = 1000.0
 
 @export var settings: MovementSettings = MovementSettings.new()
+## Limits sprinting, climbing and others. Without one they cost nothing.
+@export var stamina: Stamina
 
 ## Speed and direction of the body in the world.
 var velocity: Vector3 = Vector3.ZERO
@@ -18,6 +20,8 @@ var heading: float = 0.0
 var grounded: bool = false
 ## Name of the current state.
 var state: StringName = &""
+## Seconds since the last change of the state.
+var time_in_state: float = 0.0
 
 var _states: Dictionary[StringName, MovementState] = {}
 var _held: int = 0
@@ -141,10 +145,13 @@ func _step(command: EntityCommand, delta: float) -> void:
 	_held = command.actions
 	_since_jump_press = 0.0 if just_pressed(EntityCommand.Action.JUMP) else minf(_since_jump_press + delta, LONG_AGO)
 	_since_ground = 0.0 if grounded else minf(_since_ground + delta, LONG_AGO)
+	time_in_state = minf(time_in_state + delta, LONG_AGO)
 	_choose_state(command, _states.get(state))
 	var current: MovementState = _states.get(state)
 	if current and not current._step(self, command, delta):
 		_choose_state(command, null)
+	if stamina:
+		stamina.advance(delta)
 	body().rotation.y = heading
 
 
@@ -160,6 +167,7 @@ func _choose_state(command: EntityCommand, current: MovementState) -> void:
 	if _states.has(previous):
 		_states[previous]._exit(self, best._name())
 	state = best._name()
+	time_in_state = 0.0
 	best._enter(self, previous)
 	happened.emit(&"state_changed", {"from": String(previous), "to": String(state)})
 
@@ -195,7 +203,8 @@ func _export_state() -> Dictionary:
 	return {
 		"position": [at.x, at.y, at.z], "velocity": [velocity.x, velocity.y, velocity.z], "heading": heading,
 		"grounded": grounded, "state": String(state), "states": states, "held": _held,
-		"since_jump_press": _since_jump_press, "since_ground": _since_ground,
+		"since_jump_press": _since_jump_press, "since_ground": _since_ground, "time_in_state": time_in_state,
+		"stamina": stamina.export_state() if stamina else {},
 	}
 
 
@@ -209,6 +218,9 @@ func _restore_state(data: Dictionary) -> void:
 	_held = int(data["held"])
 	_since_jump_press = data["since_jump_press"]
 	_since_ground = data["since_ground"]
+	time_in_state = data["time_in_state"]
+	if stamina and data["stamina"]:
+		stamina.restore_state(data["stamina"])
 	for state_name: String in data["states"]:
 		if _states.has(StringName(state_name)):
 			_states[StringName(state_name)]._restore_state(data["states"][state_name])

@@ -8,7 +8,7 @@ and saves. Networking itself is not part of the framework.
 | `core/` | Commands, entities and the tick. |
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
-| `movement/` | Walking, jumping and the states of a character. |
+| `movement/` | Walking, jumping, climbing, stamina and the states of a character. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | any other | More gameplay, such as combat. |
 
@@ -69,6 +69,14 @@ To add a way to move, such as climbing, extend `MovementState` and pass it to
 - Everything it remembers between ticks belongs into `_export_state`.
 
 Add the same states before restoring a saved game.
+
+`ClimbState` lets a character climb every surface that is steeper than
+`max_slope`, except bodies in the group `not_climbable`. The sizes in
+`ClimbSettings` must match its collision shape.
+
+Give the motor a `Stamina` node to limit sprinting and climbing. A state that
+costs something calls `drain` in each tick or `pay` once, and ends or stays away
+when that returns false. `hold` keeps recovery from starting. `StaminaBar` shows it.
 `OrbitCamera` follows a character and gives its view to the command source.
 
 ## Stream a large world
