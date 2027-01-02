@@ -203,13 +203,20 @@ class Handoffs(Interrupted):
         self.github.add("slot:2", pr.WORK)
         self.head = self.github.branches[BRANCH]
 
-    def handoff(self, sha, stopped=True):
-        return self.github.handoff(1, 2, sha, 4, "Tests are missing", stopped)
+    def handoff(self, sha, stopped=True, to=4):
+        return self.github.handoff(1, 2, sha, to, "Tests are missing", stopped)
 
     def test_running_worker_keeps_its_draft(self):
         with self.assertRaisesRegex(pr.Error, "previous worker has stopped"):
             self.handoff(self.head, stopped=False)
         self.assertEqual(self.github.writes, 0)
+
+    def test_minor_work_moves_only_to_a_lane_that_may_do_it(self):
+        self.github.pulls[1]["labels"] = {pr.MARK, "P3", "slot:2", pr.WORK}
+        with self.assertRaisesRegex(pr.Error, "active minor lane"):
+            self.handoff(self.head, to=3)
+        self.assertEqual(self.github.writes, 0)
+        self.assertEqual(self.handoff(self.head, to=4)["slot"], 4)
 
     def test_new_worker_gets_a_new_head_and_the_note(self):
         result = self.handoff(self.head)

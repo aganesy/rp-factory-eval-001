@@ -122,6 +122,13 @@ class Dispatch(unittest.TestCase):
                 self.assertEqual(github.dispatched, [])
         self.assertEqual(self.dispatch(FakeGitHub(pr.DISPATCH, runs=[run("stranger", "success")])), "dispatch requested")
 
+    def test_unfinished_search_for_a_run_requests_none(self):
+        # Every page is full, so the run of this head can be on a later one.
+        github = FakeGitHub(pr.DISPATCH, runs=[dict(run(), display_title="Other")] * 100)
+        with self.assertRaisesRegex(pr.Error, "incomplete dispatch history"):
+            self.dispatch(github)
+        self.assertEqual((github.dispatched, github.comments), ([], []))
+
     def test_moved_head_is_not_dispatched(self):
         github = FakeGitHub(pr.DISPATCH, comment=move)
         with self.assertRaisesRegex(pr.Error, "ready head changed"):
