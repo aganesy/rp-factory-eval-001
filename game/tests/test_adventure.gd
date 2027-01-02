@@ -190,6 +190,42 @@ func test_start_again_forgets_the_progress() -> void:
 	await ticks(2)
 
 
+func test_menu_asks_before_it_deletes_the_progress() -> void:
+	check(game.save_game())
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	var again: Button = menu.get_node("Box/Again") as Button
+	var text: String = again.text
+	menu.open()
+	# Another entry or a closed menu takes the question back.
+	for leaves: Callable in [(menu.get_node("Box/Save") as Button).grab_focus, func() -> void:
+			menu.close()
+			menu.open()]:
+		again.grab_focus()
+		again.pressed.emit()
+		check(game.has_save(), "one press deleted it")
+		check(again.text != text, "it does not ask")
+		leaves.call()
+		equal(again.text, text)
+	again.grab_focus()
+	again.pressed.emit()
+	again.pressed.emit()
+	check(not game.has_save())
+	await ticks(3)
+	check(tree.current_scene is DemoAdventure)
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_menu_starts_again_at_once_without_a_save() -> void:
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	menu.open()
+	(menu.get_node("Box/Again") as Button).pressed.emit()
+	await ticks(3)
+	check(tree.current_scene is DemoAdventure)
+	tree.unload_current_scene()
+	await ticks(2)
+
+
 func test_button_that_starts_again_does_not_make_the_next_hero_jump() -> void:
 	var press: InputEventJoypadButton = InputEventJoypadButton.new()
 	press.button_index = JOY_BUTTON_A

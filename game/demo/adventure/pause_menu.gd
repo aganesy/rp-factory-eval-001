@@ -6,6 +6,11 @@ extends Control
 
 @onready var _resume: Button = $Box/Resume
 @onready var _load: Button = $Box/Load
+@onready var _again: Button = $Box/Again
+@onready var _again_text: String = _again.text
+
+## True after the first press of the button that deletes the progress.
+var _asks: bool = false
 
 
 func _ready() -> void:
@@ -18,7 +23,12 @@ func _ready() -> void:
 	_load.pressed.connect(func() -> void:
 		if adventure.load_game():
 			close())
-	($Box/Again as Button).pressed.connect(func() -> void: adventure.start_again())
+	_again.pressed.connect(func() -> void:
+		if _asks or not adventure.has_save():
+			adventure.start_again()
+		else:
+			_ask(true))
+	_again.focus_exited.connect(_ask.bind(false))
 	($Box/Leave as Button).pressed.connect(func() -> void: get_tree().change_scene_to_file(DemoAdventure.MAIN))
 	($Box/Quit as Button).pressed.connect(func() -> void: get_tree().quit())
 
@@ -40,6 +50,12 @@ func close() -> void:
 	adventure.controls.ignore_pressed()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## The first press only asks. Anything else than a second press takes the question back.
+func _ask(asks: bool) -> void:
+	_asks = asks
+	_again.text = "Delete the progress? Press again" if asks else _again_text
 
 
 func _unhandled_input(event: InputEvent) -> void:
