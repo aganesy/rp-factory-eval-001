@@ -33,6 +33,8 @@ func _ready() -> void:
 	_load_stations()
 	_write_help()
 	world.ticked.connect(_on_ticked)
+	# A first click would also be an attack.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func motor() -> Fighter:
@@ -94,7 +96,7 @@ func _write_help() -> void:
 	lines.append_array(CONTROLS)
 	for station: DemoStation in stations:
 		lines.append_array(station.controls)
-	lines.append_array(["Click: use the mouse, Esc: release it", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
+	lines.append_array(["Esc: release the mouse, click: use it again", "F1: hide this text, F10: quit", "", "FEATURES SO FAR"])
 	for station: DemoStation in stations:
 		lines.append("%s: %s" % [station.title, station.description])
 	help.text = "\n".join(lines)
