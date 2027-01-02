@@ -11,6 +11,8 @@ extends Control
 
 ## True after the first press of the button that deletes the progress.
 var _asks: bool = false
+## True after the player has seen that the progress cannot be saved.
+var _knows: bool = false
 
 
 func _ready() -> void:
@@ -29,8 +31,9 @@ func _ready() -> void:
 		else:
 			_ask(true))
 	_again.focus_exited.connect(_ask.bind(false))
-	($Box/Leave as Button).pressed.connect(func() -> void: get_tree().change_scene_to_file(DemoAdventure.MAIN))
-	($Box/Quit as Button).pressed.connect(func() -> void: get_tree().quit())
+	($Box/Leave as Button).pressed.connect(
+			_leave.bind(func() -> void: get_tree().change_scene_to_file(DemoAdventure.MAIN)))
+	($Box/Quit as Button).pressed.connect(_leave.bind(func() -> void: get_tree().quit()))
 
 
 func _exit_tree() -> void:
@@ -39,6 +42,7 @@ func _exit_tree() -> void:
 
 func open() -> void:
 	get_tree().paused = true
+	_knows = false
 	_load.disabled = not adventure.has_save()
 	show()
 	_resume.grab_focus()
@@ -50,6 +54,15 @@ func close() -> void:
 	adventure.controls.ignore_pressed()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Saves first. If that fails, only the second press leaves.
+func _leave(way_out: Callable) -> void:
+	if adventure.save_quietly() or _knows:
+		way_out.call()
+		return
+	_knows = true
+	adventure.show_message("Not saved: %s. Press again to leave" % adventure.saves.error)
 
 
 ## The first press only asks. Anything else than a second press takes the question back.
