@@ -145,7 +145,9 @@ call registers everything below a node and connects the brains:
   `retreat_distance`. The enemy shoots only with a clear view, but walls do not
   stop an attack that has begun.
 - It walks straight and goes around what blocks it. If it cannot reach its
-  target it gives up, and if it cannot walk home it is put there. A maze needs
+  target it gives up, and if it cannot walk home it is put there. A target that
+  the first attack of the combo cannot hit because of its height, such as on a
+  ledge or in the air, is not attacked and soon forgotten. A maze needs
   real path finding, for example in another `CommandSource`.
 
 The station `demo/stations/60_enemies.tscn` has a melee and a ranged enemy.

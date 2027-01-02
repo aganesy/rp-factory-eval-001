@@ -75,7 +75,18 @@ func look_around() -> EnemyView:
 		view.has_target = true
 		view.target = target.body.global_position
 		view.clear_sight = _can_see(view.position, view.target)
+		view.right_height = _reaches_height_of(target)
 	return view
+
+
+## Whether the attack would hit the target if it stood close enough.
+func _reaches_height_of(target: CombatComponent) -> bool:
+	if fighter.combat.combo.is_empty():
+		return true
+	var attack: AttackData = fighter.combat.combo[0]
+	var beside: Vector3 = target.body.global_position
+	beside.y = body().global_position.y + attack.hit_offset.y
+	return CombatArena.touches(beside, beside, attack.hit_radius, target)
 
 
 func _can_see(from: Vector3, to: Vector3) -> bool:
