@@ -106,6 +106,17 @@ func test_last_chest_completes_the_game() -> void:
 	equal(events, [&"progressed", &"completed"] as Array[StringName])
 
 
+func test_each_message_stays_for_three_seconds() -> void:
+	var message: Label = game.get_node("Hud/Message") as Label
+	game.show_message("First")
+	await ticks(150)
+	game.show_message("Second")
+	await ticks(170)
+	equal([message.text, message.modulate.a], ["Second", 1.0])
+	await ticks(80)
+	near(message.modulate.a, 0.0)
+
+
 func test_every_chunk_loads_and_its_entities_are_unique() -> void:
 	var ids: Dictionary[StringName, bool] = {}
 	check(game.streamer.manifest.chunks.size() >= 16)
