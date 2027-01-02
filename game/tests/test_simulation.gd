@@ -173,6 +173,7 @@ func test_command_is_plain_data_within_limits() -> void:
 			Vector2(0.5, -0.25))
 	near(command.move.length(), 1.0)
 	equal(EntityCommand.create(Vector2(NAN, 0)).move, Vector2.ZERO)
+	equal(EntityCommand.create(Vector2.ZERO, 0, Vector2(0, INF)).look, Vector2.ZERO)
 	var copy: EntityCommand = EntityCommand.from_data(JSON.parse_string(JSON.stringify(command.to_data(), "", true, true)))
 	equal(copy.to_data(), command.to_data())
 	check(copy.holds(EntityCommand.Action.SKILL) and not copy.holds(EntityCommand.Action.ATTACK))
@@ -217,6 +218,28 @@ func test_every_action_has_a_desktop_and_a_gamepad_binding() -> void:
 		for event: InputEvent in events:
 			pad += int(event is InputEventJoypadButton or event is InputEventJoypadMotion)
 		equal([events.size(), pad], [2, 1], action)
+
+
+func test_bindings_work_on_every_device_and_never_replace_those_of_the_project() -> void:
+	PlayerCommandSource.add_missing_actions()
+	for event: InputEvent in InputMap.action_get_events(&"jump"):
+		equal(event.device, -1, event.as_text())
+	var own: InputEventKey = InputEventKey.new()
+	own.physical_keycode = KEY_K
+	InputMap.action_erase_events(&"jump")
+	InputMap.action_add_event(&"jump", own)
+	PlayerCommandSource.add_missing_actions()
+	equal(InputMap.action_get_events(&"jump"), [own] as Array[InputEvent])
+	InputMap.erase_action(&"jump")
+	PlayerCommandSource.add_missing_actions()
+	equal(InputMap.action_get_events(&"jump").size(), 2, "the defaults are back")
+
+
+func test_script_starts_at_its_first_tick() -> void:
+	var step: EntityCommand = EntityCommand.create(Vector2.RIGHT)
+	var script: ScriptedCommandSource = ScriptedCommandSource.new([step], 5)
+	for tick: int in [4, 5, 6]:
+		equal(script.sample(null, tick).move, Vector2.RIGHT if tick == 5 else Vector2.ZERO, "tick %d" % tick)
 
 
 func test_simulation_code_reads_no_input_clock_or_global_chance() -> void:
