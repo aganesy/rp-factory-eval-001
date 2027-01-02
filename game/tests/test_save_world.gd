@@ -82,6 +82,38 @@ func test_main_scene_saves_and_loads_by_key() -> void:
 	near(message.modulate.a, 1.0, 0.001, "the first message fades the second")
 
 
+func test_main_scene_recovers_from_a_damaged_save() -> void:
+	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
+	var station: Node3D = main.get_node("Saving")
+	var saves: SaveGame = station.get("saves")
+	saves.folder = "user://damaged_scene"
+	var message: Label = station.get_node("Hud/Message")
+	var plate: StepPlate = station.get_node("Plate/Counter")
+	var path: String = "user://damaged_scene/demo.save"
+	await ticks(5)
+	saves.delete("demo")
+	for count: int in [1, 2]:
+		plate.count = count
+		await _press(KEY_F5)
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	await _press(KEY_F9)
+	expect_error("is no save")
+	equal([message.text, plate.count], ["The last save is damaged. Loaded the one before", 1])
+	await _press(KEY_F5)
+	equal(message.text, "Saved")
+	# Without a backup only saving helps, after a second press.
+	saves.delete("demo")
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	await _press(KEY_F9)
+	expect_error("is no save")
+	check(message.text.begins_with("Not loaded"), message.text)
+	await _press(KEY_F5)
+	expect_error("cannot be read")
+	check("Save again" in message.text, message.text)
+	await _press(KEY_F5)
+	equal(message.text, "Saved")
+
+
 func _press(code: Key) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventKey = InputEventKey.new()
