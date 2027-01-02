@@ -13,12 +13,13 @@ class Commands(unittest.TestCase):
 
     def call(self, *argv, opened=(), stdin="reason"):
         self.calls = calls = []
+        self.factories = factories = []
 
         class Factory:
             base, repo, me, finishing, ticket = "main", "example/project", "operator", False, None
 
             def __init__(self, repo):
-                pass
+                factories.append(self)
 
             def __getattr__(self, name):
                 return lambda *args, **options: calls.append((name, *args)) or dict(action="discover", done=name)
@@ -66,12 +67,19 @@ class Commands(unittest.TestCase):
         self.call("merge", "7", "1", SHA)
         self.assertEqual(self.calls, [("merge", 7, 1, SHA, None, None)])
 
-    def test_scan_keeps_the_bot_policy_of_the_run(self):
-        with patch.object(pr.sessions, "check_bots", side_effect=ValueError("review bot policy changed")) as check, \
-                self.assertRaisesRegex(ValueError, "bot policy"):
-            self.call("--worker", TICKET, "scan", "2026-01-01T00:00:00Z", "--review-bot-id", "5")
-        self.assertEqual(check.call_args.args[1:], (TICKET, [5]))
-        self.assertEqual(self.calls, [("check in", TICKET, False)])
+    def test_reports_keep_the_bot_policy_of_the_run(self):
+        # feedback returns the text of a report, so it needs the check as much as scan.
+        for argv in (["scan", "2026-01-01T00:00:00Z"], ["feedback", "7", "comment", "8", "c" * 32]):
+            with self.subTest(argv[0]), \
+                    patch.object(pr.sessions, "check_bots", side_effect=ValueError("review bot policy changed")) as check:
+                with self.assertRaisesRegex(ValueError, "bot policy"):
+                    self.call("--worker", TICKET, *argv, "--review-bot-id", "5")
+                self.assertEqual(check.call_args.args[1:], (TICKET, [5]))
+                self.assertEqual(self.calls, [("check in", TICKET, False)])
+
+    def test_live_roster_replaces_a_stale_list(self):
+        self.call("--worker", TICKET, "next", "1", "--active", "1,2,3,4,5")
+        self.assertEqual(self.factories[0].active, (1, 2))
 
     def test_repository_must_be_pinned(self):
         with patch.object(pr.sys, "argv", ["pr.py", "status"]), self.assertRaisesRegex(pr.Error, "pin --repo"):
