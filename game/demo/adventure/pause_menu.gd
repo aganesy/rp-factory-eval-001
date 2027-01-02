@@ -1,6 +1,7 @@
 class_name DemoPauseMenu
 extends Control
 ## Stops the game and offers to save, to load or to leave. Works with keyboard, mouse and gamepad.
+## It also opens by itself when the player loses the window or the gamepad.
 
 @export var adventure: DemoAdventure
 
@@ -13,11 +14,14 @@ extends Control
 var _asks: bool = false
 ## True after the player has seen that the progress cannot be saved.
 var _knows: bool = false
+## Gamepad that the player used last, or -1 for keyboard and mouse.
+var _pad: int = -1
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	_resume.pressed.connect(close)
 	($Box/Save as Button).pressed.connect(func() -> void:
 		adventure.save_game()
@@ -34,6 +38,16 @@ func _ready() -> void:
 	($Box/Leave as Button).pressed.connect(
 			_leave.bind(func() -> void: get_tree().change_scene_to_file(DemoAdventure.MAIN)))
 	($Box/Quit as Button).pressed.connect(_leave.bind(func() -> void: get_tree().quit()))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not visible:
+		open()
+
+
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if device == _pad and not connected and not visible:
+		open()
 
 
 func _exit_tree() -> void:
@@ -69,6 +83,15 @@ func _leave(way_out: Callable) -> void:
 func _ask(asks: bool) -> void:
 	_asks = asks
 	_again.text = "Delete the progress? Press again" if asks else _again_text
+
+
+func _input(event: InputEvent) -> void:
+	var tilt: InputEventJoypadMotion = event as InputEventJoypadMotion
+	# A stick that rests is never quite still.
+	if event is InputEventJoypadButton or tilt and absf(tilt.axis_value) > 0.5:
+		_pad = event.device
+	elif event is InputEventKey or event is InputEventMouse:
+		_pad = -1
 
 
 func _unhandled_input(event: InputEvent) -> void:
