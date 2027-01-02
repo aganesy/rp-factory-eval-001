@@ -145,6 +145,24 @@ func test_state_survives_unloading() -> void:
 		await _settle(Vector3(6 * SIZE, 0.0, 0.0))
 
 
+func test_removed_entity_takes_the_entities_in_it_along() -> void:
+	_grid(8)
+	var root: Node3D = _chunk([&"boss", &"chest"])
+	var sword: Counter = Counter.new()
+	sword.id = &"sword"
+	root.get_child(1).add_child(sword)
+	_write(root, "nested")
+	streamer.manifest.chunks[Vector2i.ZERO] = _folder + "/nested.tscn"
+	await _settle(Vector3.ZERO)
+	equal(world.ids(), [&"boss", &"chest", &"sword"] as Array[StringName])
+	world.find_entity(&"boss").queue_free()
+	await _settle(Vector3(6 * SIZE, 0.0, 0.0))
+	loads.clear()
+	await _settle(Vector3.ZERO)
+	check(Vector2i.ZERO in loads, "the chunk was not reported")
+	equal(world.ids(), [&"chest"] as Array[StringName])
+
+
 func test_entity_that_left_its_chunk_is_not_created_again() -> void:
 	_grid(8, {Vector2i.ZERO: [&"pet"]})
 	await _settle(Vector3.ZERO)

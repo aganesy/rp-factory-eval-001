@@ -213,7 +213,10 @@ func _add(key: Vector2i, scene: PackedScene) -> void:
 	_chunks[key] = chunk
 	_members[key] = {}
 	var states: Dictionary = _states.get(key, {})
-	for entity: SimEntity in chunk.find_children("*", "SimEntity", true, false):
+	for found: Variant in chunk.find_children("*", "SimEntity", true, false):
+		if not is_instance_valid(found):
+			continue  # It was part of an entity that is gone for good.
+		var entity: SimEntity = found
 		var id: String = String(entity.id)
 		if states.has(id) and states[id] == null:
 			entity.free()
