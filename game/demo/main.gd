@@ -113,10 +113,19 @@ func _on_ticked(_tick: int) -> void:
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
 	if _down >= REST:
-		combat.heal(combat.stats.max_health)
+		_heal_all()
 	hero.global_position = _start
 	hero.reset_physics_interpolation()
 	motor().velocity = Vector3.ZERO
+
+
+func _heal_all() -> void:
+	var party: PartyFighter = motor() as PartyFighter
+	if party == null:
+		motor().combat.heal(motor().combat.stats.max_health)
+		return
+	for place: int in party.members.size():
+		party.heal(place, party.members[place].stats.max_health)
 
 
 func _unhandled_input(event: InputEvent) -> void:
