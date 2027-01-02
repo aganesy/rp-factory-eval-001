@@ -83,7 +83,7 @@ func test_camp_is_cleared_the_chest_opened_and_the_game_continued() -> void:
 	check((game.world.find_entity(&"wood_camp_1/Fighter") as Fighter).combat.is_defeated(), "the camp is back")
 
 
-func test_cliff_can_be_climbed_and_the_plateau_reached_by_gliding() -> void:
+func test_cliff_leads_by_gliding_to_the_high_camp_and_its_chest() -> void:
 	await walk(Vector3(8, 0, -30), 20.0)
 	await walk(Vector3(8, 0, -44), 15.0)
 	near(game.hero.global_position.y, 14.0, 0.1, "height at %s" % game.hero.global_position)
@@ -96,6 +96,13 @@ func test_cliff_can_be_climbed_and_the_plateau_reached_by_gliding() -> void:
 	equal(game.party.state, &"glide")
 	await until(func() -> bool: return game.party.grounded, 15.0)
 	near(game.hero.global_position.y, 6.0, 0.1, "height at %s" % game.hero.global_position)
+	var chest: DemoChest = game.streamer.find_chunk(Vector2i(1, -2)).get_node("Chest") as DemoChest
+	check(chest.entity.is_locked(), "nobody guards the chest")
+	await fight()
+	check(not chest.entity.is_locked())
+	await walk(chest.global_position + Vector3(0, 0, 1.5), 20.0)
+	await press(INTERACT)
+	equal(game.goal.opened, ["high_chest"] as Array[String])
 
 
 func test_last_chest_completes_the_game() -> void:
