@@ -73,6 +73,18 @@ class RateLimit(unittest.TestCase):
         self.assertEqual(self.calls, 1)
         self.assertIn("creation", pr.capacity())
         self.assertEqual(pr.request(MERGE, "PUT", {}), {"merged": True})
+        # Claims and holds add labels with POST. They are no new items.
+        self.answer = 0, "HTTP/2.0 200 OK\n\n[]", ""
+        self.assertEqual(pr.request("repos/example/project/issues/7/labels", "POST", {}), [])
+
+    def test_few_remaining_requests_are_announced_with_their_reset(self):
+        for remaining, expected in ((1499, dict(remaining=1499, resets=pr.monitor.iso(NOW + 900))), (1500, None)):
+            with self.subTest(remaining), patch.dict(pr.budget, clear=True):
+                self.answer = 0, (f"HTTP/2.0 200 OK\nX-RateLimit-Resource: core\nX-RateLimit-Remaining: {remaining}\n"
+                                  f"X-RateLimit-Reset: {NOW + 900}\n\n{{}}"), ""
+                pr.request(PULLS)
+                found = pr.capacity().get("api")
+                self.assertEqual(found and {k: found[k] for k in ("remaining", "resets")}, expected)
 
     def test_repeated_creation_limits_wait_longer(self):
         self.limited("403 Forbidden", body='{"message":"content creation"}', message="gh: rate limit")
