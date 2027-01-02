@@ -86,10 +86,6 @@ def cloud():
     return os.getenv("CLAUDE_CODE_REMOTE") == "true"
 
 
-def codex_auth():
-    return bool(os.getenv("CODEX_ENVIRONMENT_ID") and os.getenv("GH_TOKEN"))
-
-
 def process_env(tool):
     """Pass only the platform settings this subprocess needs. No bulk copy."""
     # Keep names literal so the complete set of possible reads is inspectable.
@@ -135,7 +131,7 @@ def process_env(tool):
             GOROOT=os.getenv("GOROOT"), CARGO_HOME=os.getenv("CARGO_HOME"),
             RUSTUP_HOME=os.getenv("RUSTUP_HOME"),
         )
-    if (cloud() or codex_auth()) and tool in ("git", "gh"):
+    if cloud() and tool in ("git", "gh"):
         values.update(HTTPS_PROXY=os.getenv("HTTPS_PROXY"), NO_PROXY=os.getenv("NO_PROXY"),
                       https_proxy=os.getenv("https_proxy"), no_proxy=os.getenv("no_proxy"))
         if tool == "gh":
@@ -181,7 +177,7 @@ def run(*args, cwd=None, data=None, timeout=120):
                     exc = RateLimited("GitHub rate limit; do not retry before " + monitor.iso(due))
                 exc.until = due
                 raise exc
-        if (cloud() or codex_auth()) and args[0] in ("git", "gh"):
+        if cloud() and args[0] in ("git", "gh"):
             # A failed transport may print a credentialed URL. Report only a status.
             code = re.search(r"HTTP/\S+ (\d{3})", result.stdout[:100])
             status = " HTTP " + code[1] if code else ""
@@ -192,8 +188,7 @@ def run(*args, cwd=None, data=None, timeout=120):
             if args[:2] == ("gh", "api") and any("/ccr/" in a for a in args):
                 hint = ("Cloud PR transition not confirmed. Check the PR before retrying. "
                         "If this host lacks the transition route, use a local session.")
-            host = "Claude cloud" if cloud() else "Codex"
-            raise Error(f"{args[0]} {args[1]} failed in {host}{status}. " + hint)
+            raise Error(f"{args[0]} {args[1]} failed in Claude cloud{status}. " + hint)
         raise Error(f"{args[0]} {args[1]} failed: {result.stderr.strip()[-700:]}")
     return result.stdout.strip()
 
@@ -595,8 +590,7 @@ class Factory:
         info = self.api("")
         check(info["full_name"].lower() == repo.lower() and (info.get("permissions") or {}).get("push")
               and not info["archived"], "expected a writable repository")
-        self.authentication = ("Claude cloud" if cloud() else
-                               "Codex session" if codex_auth() else "stored GitHub CLI login")
+        self.authentication = "Claude cloud" if cloud() else "stored GitHub CLI login"
         self.active = SLOTS
         self.ticket = None
         self.landed = set()  # Merged dependencies never change.

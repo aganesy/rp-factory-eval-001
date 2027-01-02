@@ -1,11 +1,13 @@
 ---
 name: pr-factory
-description: Continuously investigate a repository and implement verified improvements through small GitHub draft pull requests across five to ten coding sessions. Use for PR-Factory setup, start, request, answer, status or stop, and when asked to split an approved change into small draft PRs.
+description: In Claude Code, continuously investigate a repository and implement verified improvements through small GitHub draft pull requests across five to ten coding sessions. Use for PR-Factory setup, start, request, answer, status or stop, and when asked to split an approved change into small draft PRs.
 ---
 
 # PR-Factory
 
-Identify the installed directory containing **this** SKILL.md as SKILL_DIR. In Claude Code use `${CLAUDE_SKILL_DIR}` when expanded. In Codex use the directory of the skill path provided by the host. Resolve the links below relative to that directory. Never guess a path in the target project.
+PR-Factory is distributed for Claude Code only. In Codex, report that distribution is suspended and stop before running any operation.
+
+Identify the installed directory containing **this** SKILL.md as SKILL_DIR. In Claude Code use `${CLAUDE_SKILL_DIR}` when expanded. Resolve the links below relative to that directory. Never guess a path in the target project.
 
 Start at the root of the target clone. Get the repository from the helper’s `target` operation per operations.md. Pin the result for this run and pass it to every worker. Never ask for an owner or repository name when the target is unambiguous.
 
@@ -33,7 +35,7 @@ An explicit `start` is the user's approval for the whole run, including merges i
 ## Choose the operation
 
 - `setup` follows [setup](references/setup.md) end to end. Audit CI/CD, costs and access, prepare labels and a validated configuration Draft PR, then verify adoption after merge. Only publish on an explicit setup request. Never launch workers as part of setup.
-- `route` is a separate, explicit opt-in for ordinary requests in other conversations. From the target root run the [routing helper](scripts/route.py) with `--dry-run`, then with `--apply` to append intake instructions to AGENTS.md and CLAUDE.md. Never edit project instructions on installation or implicit invocation.
+- `route` is a separate, explicit opt-in for ordinary requests in other conversations. From the target root run the [routing helper](scripts/route.py) with `--dry-run`, then with `--apply` to append intake instructions to CLAUDE.md. Never edit project instructions on installation or implicit invocation.
 - `request <change>` in the launcher or another session refines a specific user request and opens small Draft PRs. Keep any live workers running. Ask the fewest unresolved questions, one at a time. Keep implementation in the worker sessions. Never start workers for intake.
 - `answer <number> <answer>` records the user's answer to a question that intake left on a Draft at the user's wish. Workers never create such questions.
 - `status` separates active sessions from assigned PRs. `stop` stops this host's workers after preserving work. Confirm actual exits.
