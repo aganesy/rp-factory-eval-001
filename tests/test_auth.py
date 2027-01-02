@@ -24,6 +24,23 @@ class SessionAuth(unittest.TestCase):
         self.assertNotIn("GITHUB_TOKEN", pr.process_env("gh"))
         self.assertNotIn("GH_TOKEN", pr.process_env("git"))
 
+    def test_each_tool_gets_only_its_own_access(self):
+        own = dict(git={"SSH_AUTH_SOCK", "GIT_SSL_CAINFO"}, gh={"GH_CONFIG_DIR", "DBUS_SESSION_BUS_ADDRESS"},
+                   test={"VIRTUAL_ENV"}, bash=set())
+        proxy = {"HTTPS_PROXY", "NO_PROXY", "https_proxy", "no_proxy"}
+        foreign = {"GITHUB_TOKEN", "ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "DATABASE_URL", "GIT_SSH_COMMAND"}
+        names = set().union(*own.values(), proxy, foreign)
+        for remote in ("true", "false"):
+            with patch.dict(os.environ, {**dict.fromkeys(names, "x"), "PATH": "/bin", "CLAUDE_CODE_REMOTE": remote}, clear=True):
+                for tool, expected in own.items():
+                    with self.subTest(tool=tool, remote=remote):
+                        env = pr.process_env(tool)
+                        # A cloud proxy address can contain a credential, so tests of the project never see it.
+                        cloud = proxy if remote == "true" and tool in ("git", "gh") else set()
+                        self.assertEqual(names & set(env), expected | cloud)
+                        self.assertEqual(env["PATH"], "/bin")
+                        self.assertEqual((env["GIT_TERMINAL_PROMPT"], env["GH_PROMPT_DISABLED"]), ("0", "1"))
+
 
 class ErrorRedaction(unittest.TestCase):
     SECRET = "https://user:fake-secret@example.com/project.git"
@@ -47,6 +64,14 @@ class ErrorRedaction(unittest.TestCase):
     def test_cloud_error_keeps_the_http_status(self):
         message = str(self.failure("gh", "api", "user", stdout="HTTP/2.0 403 Forbidden\n\n{}"))
         self.assertIn("HTTP 403", message)
+
+    def test_offline_git_error_does_not_blame_the_connection(self):
+        with patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}, clear=True):
+            self.assertIn("needs no connection", str(self.failure("git", "rev-parse", "HEAD")))
+            for command in ("fetch", "push", "ls-remote"):
+                self.assertIn("GitHub connection", str(self.failure("git", command, "origin")))
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIn("fatal: bad revision", str(self.failure("git", "rev-parse", "x", stderr="fatal: bad revision 'x'")))
 
     def test_worktree_path_is_hidden_only_in_cloud(self):
         stderr = "fatal: bad object worktrees/private-name/HEAD"
