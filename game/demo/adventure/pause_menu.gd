@@ -18,6 +18,7 @@ func _ready() -> void:
 	_load.pressed.connect(func() -> void:
 		if adventure.load_game():
 			close())
+	($Box/Again as Button).pressed.connect(func() -> void: adventure.start_again())
 	($Box/Leave as Button).pressed.connect(func() -> void: get_tree().change_scene_to_file(DemoAdventure.MAIN))
 	($Box/Quit as Button).pressed.connect(func() -> void: get_tree().quit())
 

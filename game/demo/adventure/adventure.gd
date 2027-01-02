@@ -15,6 +15,7 @@ var saves: SaveGame = SaveGame.new()
 var _start: Vector3
 var _down: int = 0
 var _may_replace: bool = false
+var _save_due: bool = false
 
 @onready var world: SimWorld = $World
 @onready var streamer: WorldStreamer = $Streamer
@@ -44,6 +45,8 @@ func _ready() -> void:
 	goal.happened.connect(_on_goal_happened)
 	saves.register_world(world, party.id, streamer)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if has_save():
+		load_game()
 
 
 ## Returns whether it worked. A save that cannot be read is replaced only if the player asks again.
@@ -71,6 +74,12 @@ func load_game() -> bool:
 	else:
 		show_message("Loaded" if result == SaveGame.Result.OK else "Not loaded: " + saves.error)
 	return result == SaveGame.Result.OK
+
+
+## Forgets the saved progress and starts again.
+func start_again() -> void:
+	saves.delete(SLOT)
+	get_tree().change_scene_to_file(scene_file_path)
 
 
 func has_save() -> bool:
@@ -101,6 +110,9 @@ func _on_chunk_loaded(_key: Vector2i, chunk: Node3D) -> void:
 
 ## Brings back a party that fell into the sea or was defeated. Runs within the tick.
 func _on_ticked(_tick: int) -> void:
+	if _save_due:
+		_save_due = false
+		_save_progress()
 	_down = _down + 1 if party.combat.is_defeated() else 0
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
@@ -115,3 +127,10 @@ func _on_ticked(_tick: int) -> void:
 
 func _on_goal_happened(event: StringName, _data: Dictionary) -> void:
 	show_message("You opened all chests. Well done!" if event == &"completed" else "You opened a chest")
+	_save_due = true  # The other entities of this tick come first.
+
+
+## Says nothing if it worked, so that the message about the chest stays.
+func _save_progress() -> void:
+	if saves.save(SLOT) != SaveGame.Result.OK:
+		show_message("Not saved: " + saves.error)
