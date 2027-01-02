@@ -59,12 +59,12 @@ def workflow(conclusion="success", at=AFTER, number=10, sha=SHA, event="pull_req
                 status=state, conclusion=conclusion, created_at=at)
 
 
-def job(conclusion="success", sha=SHA):
-    return dict(run_id=10, head_sha=sha, status="completed", conclusion=conclusion)
+def job(conclusion="success", sha=SHA, run=10):
+    return dict(run_id=run, head_sha=sha, status="completed", conclusion=conclusion)
 
 
-def external(conclusion="success", number=1, name="scan"):
-    return dict(id=number, app=dict(slug="external"), name=name, status="completed", conclusion=conclusion)
+def external(conclusion="success", number=1, name="scan", app="external"):
+    return dict(id=number, app=dict(slug=app), name=name, status="completed", conclusion=conclusion)
 
 
 class Gate(unittest.TestCase):
@@ -88,6 +88,40 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.verdict(runs=[workflow("failure")], statuses=[status()]), "failed")
         self.assertEqual(self.verdict(runs=[workflow(None, state="in_progress")], statuses=[status()]), "pending")
         self.assertEqual(self.verdict(checks=[external("failure")], statuses=[status()]), "failed")
+
+    def test_only_known_harmless_results_pass(self):
+        for conclusion in ("success", "skipped", "neutral"):
+            with self.subTest(conclusion):
+                self.assertEqual(self.verdict(checks=[external(conclusion)], statuses=[status()]), "green")
+        for conclusion in ("failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale", None):
+            with self.subTest(conclusion):
+                self.assertEqual(self.verdict(checks=[external(conclusion)], statuses=[status()]), "failed")
+                self.assertEqual(self.verdict(runs=[workflow(conclusion)], statuses=[status()]), "failed")
+
+    def test_events_of_one_workflow_are_judged_separately(self):
+        runs = [workflow("failure", number=10), workflow(number=11, event="push")]
+        self.assertEqual(self.verdict(runs=runs, jobs=[job()]), "failed")
+
+    def test_actions_jobs_are_judged_through_their_latest_run(self):
+        # The failed job of an earlier attempt stays listed after a successful repetition.
+        checks = [external("failure", app="github-actions")]
+        self.assertEqual(self.verdict(runs=[workflow()], jobs=[job()], checks=checks), "green")
+
+    def test_incomplete_lists_give_no_verdict(self):
+        for reads in (dict(runs=[dict(workflow(), workflow_id=i) for i in range(1000)]),
+                      dict(checks=[external(number=i + 1, name=f"scan {i}") for i in range(1000)])):
+            with self.subTest(list(reads)), self.assertRaisesRegex(pr.Error, "too many checks"):
+                self.verdict(statuses=[status()], **reads)
+
+    def test_checks_count_from_the_last_ready_event(self):
+        github = FakeGitHub()
+        events = [dict(id=5, event="ready_for_review"), dict(id=8, event="ready_for_review"), dict(id=9, event="labeled"),
+                  dict(id=6, event="convert_to_draft")]
+        for listing, last in ((events, 8), (events[::-1], 8), (events[2:], None)):
+            with self.subTest(listing), patch.object(github, "pages", return_value=listing) as pages:
+                found = pr.Factory.latest_ready(github, 1)
+                self.assertEqual(found and found["id"], last)
+                pages.assert_called_once_with("/issues/1/events")
 
     def test_latest_run_of_a_workflow_counts(self):
         reads = dict(jobs=[job()])
@@ -121,6 +155,7 @@ class Gate(unittest.TestCase):
         for reads in (dict(runs=[workflow()], jobs=[]),
                       dict(runs=[workflow()], jobs=[job("skipped")]),
                       dict(runs=[workflow()], jobs=[job(sha="b" * 40)]),
+                      dict(runs=[workflow()], jobs=[job(run=9)]),
                       dict(runs=[workflow("skipped")], jobs=[job()]),
                       dict(runs=[workflow(at=BEFORE)], jobs=[job()]),
                       dict(runs=[workflow(event="schedule")], jobs=[job()])):
