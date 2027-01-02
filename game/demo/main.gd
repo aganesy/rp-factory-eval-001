@@ -10,7 +10,9 @@ const CONTROLS: PackedStringArray = [
 ]
 ## The hero returns to the start from below this height.
 const LOWEST: float = -20.0
-## Ticks that a defeated hero lies there before the next try.
+const LARGEST_FONT: int = 20
+const SMALLEST_FONT: int = 12
+## Ticks that a defeated party lies there before the next try.
 const REST: int = 150
 
 var stations: Array[DemoStation] = []
@@ -103,9 +105,20 @@ func _write_help() -> void:
 	for station: DemoStation in stations:
 		lines.append("%s: %s" % [station.title, station.description])
 	help.text = "\n".join(lines)
+	_fit_help()
 
 
-## Brings back a hero that has left the area or was defeated. Runs within the tick, like all changes of the
+## Each station adds lines. Makes the font smaller until all of them are on the screen.
+func _fit_help() -> void:
+	var space: float = help.get_viewport_rect().size.y - help.position.y * 2.0
+	var font_size: int = LARGEST_FONT
+	help.add_theme_font_size_override(&"font_size", font_size)
+	while help.get_minimum_size().y > space and font_size > SMALLEST_FONT:
+		font_size -= 1
+		help.add_theme_font_size_override(&"font_size", font_size)
+
+
+## Brings back a hero that has left the area, or a defeated party. Runs within the tick, like all changes of the
 ## game state.
 func _on_ticked(_tick: int) -> void:
 	var combat: CombatComponent = motor().combat
@@ -113,10 +126,19 @@ func _on_ticked(_tick: int) -> void:
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
 	if _down >= REST:
-		combat.heal(combat.stats.max_health)
+		_heal_all()
 	hero.global_position = _start
 	hero.reset_physics_interpolation()
 	motor().velocity = Vector3.ZERO
+
+
+func _heal_all() -> void:
+	var party: PartyFighter = motor() as PartyFighter
+	if party == null or party.members.is_empty():
+		motor().combat.heal(motor().combat.stats.max_health)
+		return
+	for place: int in party.members.size():
+		party.heal(place, party.members[place].stats.max_health)
 
 
 func _unhandled_input(event: InputEvent) -> void:
