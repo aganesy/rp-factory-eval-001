@@ -252,6 +252,12 @@ func test_display_and_figure_follow_the_party() -> void:
 	equal((bar.get_child(2) as Label).text, "> 2 Two")
 	equal([(bar.get_child(3) as ProgressBar).value, (bar.get_child(3) as ProgressBar).max_value], [150.0, 200.0])
 	equal((bar.get_child(0) as Label).text, "1 One")
+	var fill: StyleBoxFlat = bar.get_child(3).get_theme_stylebox(&"fill") as StyleBoxFlat
+	equal(fill.bg_color, bar.health_colour)
+	party.combat.lose_health(100.0, &"trap", &"trap")
+	await play(3)
+	equal(fill.bg_color, bar.low_colour)
+	equal((bar.get_child(1).get_theme_stylebox(&"fill") as StyleBoxFlat).bg_color, bar.health_colour, "only one is hurt")
 
 
 func test_demo_hero_loses_and_regains_its_party() -> void:
