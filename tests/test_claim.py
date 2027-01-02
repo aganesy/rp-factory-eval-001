@@ -1,4 +1,9 @@
+import os
+import subprocess
+import tempfile
+import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import pr
@@ -125,3 +130,49 @@ class Claim(unittest.TestCase):
                     self.assertEqual(github.claim(1, 1, HEAD)["sha"], CLAIMED)
                 else:
                     self.refused("dependency not merged", github)
+
+    def test_urgent_draft_goes_to_any_free_slot_but_in_order(self):
+        # A provisional slot can be gone, so another one may take its urgent work at once.
+        drafts = {1: ("slot:1", "P0"), 2: ("slot:1", "P0"), 3: ("slot:2", "P1")}
+        self.assertEqual(GitHub(drafts).claim(2, 5, HEAD)["slot"], 5)
+        self.refused("now selects implement 1", GitHub(drafts), n=2)
+
+
+class JustClaimed(unittest.TestCase):
+    """Two slots can choose the same Draft. The pushed commit shows the claim before its label does."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.origin, self.clone = Path(folder.name, "origin"), Path(folder.name, "clone")
+        self.git("init", "-q", "-b", "main", str(self.origin), cwd=folder.name)
+        self.commit("Start")
+        self.git("clone", "-q", str(self.origin), str(self.clone), cwd=folder.name)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.clone)
+
+    def git(self, *args, cwd=None, age=0):
+        date = f"{int(time.time()) - age} +0000"
+        env = dict(PATH=os.environ["PATH"], HOME=str(self.origin.parent), GIT_CONFIG_NOSYSTEM="1",
+                   GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid", GIT_AUTHOR_DATE=date,
+                   GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid", GIT_COMMITTER_DATE=date)
+        return subprocess.run(["git", *args], cwd=cwd or self.origin, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def commit(self, message, age=0):
+        self.git("commit", "-q", "--allow-empty", "-m", message, age=age)
+        return self.git("rev-parse", "HEAD")
+
+    def claiming(self, message, age=0):
+        """Ask as slot 1 about Draft 7, whose head the clone does not have yet."""
+        sha = self.commit(message, age)
+        return pr.Factory.being_claimed(None, dict(number=7, head=dict(sha=sha, ref="main")), 1)
+
+    def test_only_a_fresh_claim_of_another_slot_counts(self):
+        claim = "Claim #7 for slot 2 [95acb75529893e30]"
+        self.assertTrue(self.claiming(claim))
+        self.assertTrue(self.claiming(claim, age=30))
+        self.assertFalse(self.claiming(claim, age=90))  # An interrupted claim must not block the Draft for good.
+        self.assertFalse(self.claiming("Claim #7 for slot 1 [95acb75529893e30]"))
+        self.assertFalse(self.claiming("Claim #8 for slot 2 [95acb75529893e30]"))
+        self.assertFalse(self.claiming("Fix the export"))
