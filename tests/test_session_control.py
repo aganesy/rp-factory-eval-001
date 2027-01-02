@@ -127,6 +127,14 @@ class Control(unittest.TestCase):
                 self.github.pull["body"] = changed
                 self.refused("unexpected run configuration", ticket(1))
 
+    def test_first_activation_ends_the_probe(self):
+        data = sessions.read(self.github, 3)
+        self.github.pull["body"] = sessions.body(dict(data, first_only=True))
+        self.join(1)
+        self.control(activate=[1], worker_mode=[ticket(1) + "=acceptEdits"])
+        # Otherwise only slot 1 could be filled once the first worker is retired.
+        self.assertFalse(sessions.read(self.github, 3)["first_only"])
+
     def test_automatic_activation_waits_for_unsent_work(self):
         self.join(1, 2)
         modes = [ticket(1) + "=acceptEdits", ticket(2) + "=default"]
