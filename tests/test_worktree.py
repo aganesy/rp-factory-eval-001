@@ -146,6 +146,12 @@ class Ready(Worktree):
         self.refused("no worktree at", folder=self.root / "missing")
         self.refused("git merge-base failed", folder=self.project)
 
+    def test_change_is_not_pushed_to_another_repository(self):
+        self.change()
+        with patch.object(pr, "origin", side_effect=pr.Error("origin changed")) as origin:
+            self.refused("origin changed")
+        origin.assert_called_once_with("example/project", self.folder)
+
     def test_tests_get_their_own_resources_and_no_token(self):
         self.change()
         self.ready(tests=[["sh", "-c", f"env > {self.root}/env; test -d $TMPDIR"]])
@@ -192,6 +198,18 @@ class Checkout(Worktree):
         with self.assertRaisesRegex(pr.Error, "do not replace"):
             self.worker.checkout(7, 2, self.claim)
         self.assertEqual((self.folder / "notes").read_text(), "mine")
+
+    def test_folder_of_another_repository_is_not_reused(self):
+        self.git(self.project, "worktree", "remove", str(self.folder))
+        self.git(self.root, "clone", "-q", "origin.git", str(self.folder))
+        self.git(self.folder, "checkout", "-q", "--detach", self.claim)
+        with self.assertRaisesRegex(pr.Error, "do not replace"):
+            self.worker.checkout(7, 2, self.claim)
+
+    def test_worktree_that_lost_the_claim_is_not_reused(self):
+        self.git(self.folder, "checkout", "-q", "--detach", "origin/main")
+        with self.assertRaisesRegex(pr.Error, "git merge-base failed"):
+            self.worker.checkout(7, 2, self.claim)
 
     def test_other_slot_or_old_head_gets_no_worktree(self):
         for slot, sha in ((3, self.claim), (2, self.git(self.project, "rev-parse", "main"))):
