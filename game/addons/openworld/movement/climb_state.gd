@@ -90,9 +90,13 @@ func _step(motor: CharacterMotor, command: EntityCommand, delta: float) -> bool:
 		var side: Vector3 = right * signf(wanted.x)
 		var corner: Dictionary = _wall(motor, Vector3.ZERO, side)
 		if not corner.is_empty():
-			_normal = corner["normal"]
-			return true
-		if _wall(motor, side * absf(wanted.x) * delta, -_flat(_normal)).is_empty():
+			# Between two walls, each one leads to the other. The one that the way points at more decides.
+			var way_in: Vector3 = motor.direction(command)
+			if way_in.dot(-_flat(corner["normal"])) > way_in.dot(-_flat(_normal)):
+				_normal = corner["normal"]
+				return true
+			wanted.x = 0.0
+		elif _wall(motor, side * absf(wanted.x) * delta, -_flat(_normal)).is_empty():
 			wanted.x = 0.0
 	if wanted.y > 0.0 and _is_near_top(motor):
 		_way = _find_way_over(motor)

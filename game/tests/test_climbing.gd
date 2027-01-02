@@ -121,6 +121,22 @@ func test_stops_at_the_side_and_turns_into_a_corner() -> void:
 	near(absf(motor.heading), PI / 2, 0.01, "faces the other wall")
 
 
+func test_way_into_a_corner_between_two_walls_leads_up() -> void:
+	block(Vector3(2.5, 2, 1), Vector3(1, 4, 6))
+	for yaw: float in [-0.2, -0.4]:
+		place(Vector3(1.4, 0, 0.6))
+		await play(60, TO_WALL, 0, yaw)
+		equal(motor.state, &"climb")
+		check(height() > 1.0, "stays at %s with the view %s" % [at(), yaw])
+	# After a jump into the corner, also with a way that points at both walls alike.
+	for yaw: float in [-0.2, -0.7, -PI / 4, -0.9, -1.3]:
+		place(Vector3(1.55, 1, 0.45))
+		motor.grounded = false
+		await play(40, TO_WALL, 0, yaw)
+		equal(motor.state, &"climb")
+		check(height() > 1.7, "stays at %s with the view %s" % [at(), yaw])
+
+
 func test_slanted_way_beside_the_edge_takes_no_hold() -> void:
 	var slanted: Vector2 = Vector2(-0.1, -1)
 	place(Vector3(2.05, 0, 0.5))
