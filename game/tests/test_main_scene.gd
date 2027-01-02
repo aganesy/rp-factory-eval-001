@@ -70,7 +70,12 @@ func test_every_station_gets_its_own_cell() -> void:
 
 
 func test_hero_returns_after_a_fall_from_the_world() -> void:
+	var landings: Array[float] = []
+	(hero.get_node("Motor") as CharacterMotor).happened.connect(func(event: StringName, data: Dictionary) -> void:
+		if event == &"landed":
+			landings.append(data["speed"]))
 	hero.global_position = Vector3(500, 0, 0)
 	await ticks(60 * 3)
+	check(landings.all(func(speed: float) -> bool: return speed < 2.0), "landed with %s m/s" % [landings])
 	check(Vector2(hero.global_position.x, hero.global_position.z).length() < 10.0, "hero at %s" % hero.global_position)
 	near(hero.global_position.y, 0.0, 0.02)
