@@ -10,6 +10,8 @@ const CONTROLS: PackedStringArray = [
 ]
 ## The hero returns to the start from below this height.
 const LOWEST: float = -20.0
+const LARGEST_FONT: int = 20
+const SMALLEST_FONT: int = 12
 ## Ticks that a defeated hero lies there before the next try.
 const REST: int = 150
 
@@ -103,6 +105,17 @@ func _write_help() -> void:
 	for station: DemoStation in stations:
 		lines.append("%s: %s" % [station.title, station.description])
 	help.text = "\n".join(lines)
+	_fit_help()
+
+
+## Each station adds lines. Makes the font smaller until all of them are on the screen.
+func _fit_help() -> void:
+	var space: float = help.get_viewport_rect().size.y - help.position.y * 2.0
+	var font_size: int = LARGEST_FONT
+	help.add_theme_font_size_override(&"font_size", font_size)
+	while help.get_minimum_size().y > space and font_size > SMALLEST_FONT:
+		font_size -= 1
+		help.add_theme_font_size_override(&"font_size", font_size)
 
 
 ## Brings back a hero that has left the area or was defeated. Runs within the tick, like all changes of the

@@ -50,14 +50,21 @@ func test_help_shows_controls_and_every_station() -> void:
 			check(line in text, line)
 
 
-func test_help_leaves_the_middle_of_the_screen_free_with_twice_the_features() -> void:
-	var help: Label = main.get_node("Help/Text") as Label
-	help.text += "\n" + help.text.get_slice("FEATURES SO FAR", 1)
-	await ticks(2)
-	var screen: Vector2 = Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"),
-			ProjectSettings.get_setting("display/window/size/viewport_height"))
-	var area: Rect2 = help.get_global_rect()
-	check(area.end.x < screen.x * 0.4 and area.end.y < screen.y, "text covers %s" % area)
+func test_help_leaves_the_middle_of_the_screen_free_however_many_features_there_are() -> void:
+	# Without a display the window has another shape.
+	var screen: SubViewport = SubViewport.new()
+	screen.size = Vector2i(1920, 1080)
+	add(screen)
+	var shown: Node = MAIN.instantiate()
+	screen.add_child(shown)
+	var help: Label = shown.get_node("Help/Text") as Label
+	for features: int in [0, 10]:
+		for i: int in features:
+			help.text += "\nFeature %d: something to try that needs a description of two lines on the screen" % i
+		shown.call("_fit_help")
+		await ticks(2)
+		var area: Rect2 = help.get_global_rect()
+		check(area.end.x < 1920 * 0.4 and area.end.y < 1080, "%d more features cover %s" % [features, area])
 
 
 func test_stations_stay_in_their_own_area_and_leave_the_start_free() -> void:
