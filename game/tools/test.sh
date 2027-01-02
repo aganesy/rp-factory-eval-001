@@ -16,5 +16,6 @@ for file in "$@"; do
 done
 godot=$("$BASH" "$game/tools/godot.sh")
 source "$game/tools/import.sh"
+# A fixed frame rate lets the physics run as fast as the computer can, with one tick per frame.
 # The runner limits each test. This limit also ends a test that never yields.
-timeout "${GAME_TEST_TIMEOUT:-900}" "$godot" --headless --path "$game" --script res://tools/run_tests.gd -- "${files[@]}"
+timeout "${GAME_TEST_TIMEOUT:-900}" "$godot" --headless --fixed-fps 60 --path "$game" --script res://tools/run_tests.gd -- "${files[@]}"
