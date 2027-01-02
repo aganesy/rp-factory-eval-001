@@ -120,6 +120,8 @@ All fighters that can hit each other belong to one `CombatArena`:
   and `healed`. `DamageNumbers` and `AttackArea` show examples.
 - A state with a priority above 5 interrupts an attack, unless it waits for
   `motor.is_free`, like climbing.
+- On a wall a fighter can only fight while its feet are on the ground. Then it
+  lets go of the wall.
 - Something that fights without walking, such as a turret, can own a
   `CombatComponent` directly. See `demo/training_target.gd`.
 
