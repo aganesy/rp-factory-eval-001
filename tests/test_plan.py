@@ -48,8 +48,17 @@ class Queue(unittest.TestCase):
         full = [*prs, pull(3, "slot:1", "P2", "working")]
         self.assertEqual(actions(full, active=(1,), testing=(1, 3)), {})
 
+    def test_setup_draft_is_left_to_the_user(self):
+        setup = pull(1, "slot:1", "P1", head=dict(sha="a" * 40, ref="pr-factory/setup-0123456789abcdef"))
+        self.assertEqual(actions([setup]), {})
+
 
 class Followup(unittest.TestCase):
+    def test_verification_precedes_a_more_important_review(self):
+        review = pull(1, "slot:1", "P1", "review:pending", draft=False)
+        fix = pull(2, "slot:2", "P2", "verify:pending", draft=False, merged_at="2026-01-01T00:00:00Z")
+        self.assertEqual(actions([review, fix], active=(1, 2)), {2: ("verify", 2)})
+
     def test_absent_implementer_is_replaced_for_verification(self):
         merged = pull(6, "slot:2", "P2", "verify:pending", draft=False, merged_at="2026-01-01T00:00:00Z")
         self.assertEqual(actions([merged]), {2: ("verify", 6)})
