@@ -1,5 +1,7 @@
 # Architecture
 
+To make a game with the framework, start with the [guide](GUIDE.md).
+
 These rules keep co-op play possible later without rewriting movement, combat
 and saves. Networking itself is not part of the framework.
 
@@ -12,6 +14,7 @@ and saves. Networking itself is not part of the framework.
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `enemies/` | Decisions of enemies, and places where they appear. |
 | `party/` | Characters that take turns in one body. |
+| `interaction/` | Things to use, such as chests. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | `save/` | Save slots with a section for each system. |
 | `elements/` | Elements on a target and their reactions. |

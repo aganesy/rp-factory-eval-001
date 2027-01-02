@@ -1,0 +1,42 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://demo/block.gd" id="block"]
+[ext_resource type="PackedScene" path="res://demo/adventure/tree.tscn" id="tree"]
+
+[node name="Chunk" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0, -2, 0)
+script = ExtResource("block")
+size = Vector3(48, 4, 48)
+color = Color(0.43, 0.55, 0.39, 1)
+
+[node name="Rock1" type="StaticBody3D" parent="."]
+transform = Transform3D(-0.7374, 0, 0.6755, 0, 1, 0, -0.6755, 0, -0.7374, -14.9, 0.8, -1.9)
+script = ExtResource("block")
+size = Vector3(2.5, 1.8, 2.0)
+color = Color(0.55, 0.53, 0.5, 1)
+
+[node name="Tree2" parent="." instance=ExtResource("tree")]
+transform = Transform3D(0.9902, 0, 0.1395, 0, 1, 0, -0.1395, 0, 0.9902, 1.4, 0, -17.6)
+
+[node name="Tree3" parent="." instance=ExtResource("tree")]
+transform = Transform3D(0.5978, 0, 0.8016, 0, 1, 0, -0.8016, 0, 0.5978, 18.2, 0, 18.8)
+
+[node name="Tree4" parent="." instance=ExtResource("tree")]
+transform = Transform3D(0.8419, 0, 0.5396, 0, 1, 0, -0.5396, 0, 0.8419, 11.3, 0, -12.4)
+
+[node name="Rock5" type="StaticBody3D" parent="."]
+transform = Transform3D(-0.9041, 0, 0.4274, 0, 1, 0, -0.4274, 0, -0.9041, -6.4, 0.45, 5.3)
+script = ExtResource("block")
+size = Vector3(2.9, 1.1, 2.2)
+color = Color(0.55, 0.53, 0.5, 1)
+
+[node name="Rock6" type="StaticBody3D" parent="."]
+transform = Transform3D(-0.9204, 0, 0.3909, 0, 1, 0, -0.3909, 0, -0.9204, -20.8, 0.7, -4.4)
+script = ExtResource("block")
+size = Vector3(1.5, 1.6, 2.7)
+color = Color(0.55, 0.53, 0.5, 1)
+
+[node name="Tree7" parent="." instance=ExtResource("tree")]
+transform = Transform3D(-0.0891, 0, 0.996, 0, 1, 0, -0.996, 0, -0.0891, 5.8, 0, 16.9)

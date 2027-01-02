@@ -1,0 +1,237 @@
+extends GameTestCase
+## Plays the small game on the streamed map from the gate to the last chest.
+
+const SCENE: PackedScene = preload("res://demo/adventure/adventure.tscn")
+const MAIN: PackedScene = preload("res://demo/main.tscn")
+const ATTACK: int = EntityCommand.Action.ATTACK
+const INTERACT: int = EntityCommand.Action.INTERACT
+const JUMP: int = EntityCommand.Action.JUMP
+
+var game: DemoAdventure
+var bot: Bot
+var _folder: String
+
+
+class Bot:
+	extends CommandSource
+	var goal: Vector3 = Vector3.INF
+	var actions: int = 0
+	## Presses the button in every second tick instead of holding it.
+	var taps: bool = false
+
+	func sample(entity: SimEntity, tick: int) -> EntityCommand:
+		var place: Vector3 = (entity as CharacterMotor).body().global_position
+		var way: Vector3 = (goal - place) * Vector3(1, 0, 1)
+		var walks: bool = goal.is_finite() and way.length() > 0.3
+		var look: Vector2 = Vector2(atan2(-way.x, -way.z), 0.0) if walks else Vector2.ZERO
+		return EntityCommand.create(Vector2.UP if walks else Vector2.ZERO, 0 if taps and tick % 2 else actions, look)
+
+
+func before_each() -> void:
+	_folder = "user://adventure_%d" % Time.get_ticks_usec()
+	await start()
+
+
+func after_each() -> void:
+	tree.paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for file: String in DirAccess.get_files_at(_folder) if DirAccess.dir_exists_absolute(_folder) else PackedStringArray():
+		DirAccess.remove_absolute(_folder.path_join(file))
+	DirAccess.remove_absolute(_folder)
+
+
+func test_gate_in_the_main_scene_leads_to_the_adventure() -> void:
+	game.free()
+	var main: Node = add(MAIN.instantiate())
+	var hero: Node3D = main.get_node("Hero") as Node3D
+	await ticks(5)
+	for station: DemoStation in main.get("stations"):
+		if station.title == "Adventure":
+			hero.global_position = station.global_position + Vector3(0, 0, 5)
+	await ticks(5)
+	Input.action_press(&"interact")
+	await ticks(3)
+	Input.action_release(&"interact")
+	await ticks(5)
+	check(tree.current_scene is DemoAdventure, "no adventure")
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_camp_is_cleared_the_chest_opened_and_the_game_continued() -> void:
+	check(game.streamer.find_chunk(Vector2i(-2, 0)) == null, "the camp is loaded from the start")
+	await walk(Vector3(-40, 0, 5), 20.0)
+	await walk(Vector3(-82, 0, 2), 20.0)
+	check(game.streamer.find_chunk(Vector2i(1, 0)) == null, "the east is still loaded")
+	var chest: DemoChest = game.streamer.find_chunk(Vector2i(-2, 0)).get_node("Chest") as DemoChest
+	await fight()
+	check(not chest.entity.is_locked())
+	await walk(chest.global_position + Vector3(0, 0, 1.5), 15.0)
+	await press(INTERACT)
+	equal(game.goal.opened, ["wood_chest"] as Array[String])
+	check(game.save_game())
+	var place: Vector3 = game.hero.global_position
+	var health: float = game.party.combat.health
+	game.free()
+	await start()
+	check(game.load_game())
+	await ticks(5)
+	check(game.hero.global_position.distance_to(place) < 0.1, "the hero is at %s" % game.hero.global_position)
+	near(game.party.combat.health, health)
+	chest = game.streamer.find_chunk(Vector2i(-2, 0)).get_node("Chest") as DemoChest
+	check(chest.entity.is_used, "the chest is closed again")
+	equal(game.goal.opened, ["wood_chest"] as Array[String])
+	check(game.world.find_entity(&"wood_camp_1/Fighter") != null)
+	check((game.world.find_entity(&"wood_camp_1/Fighter") as Fighter).combat.is_defeated(), "the camp is back")
+
+
+func test_cliff_can_be_climbed_and_the_plateau_reached_by_gliding() -> void:
+	await walk(Vector3(8, 0, -30), 20.0)
+	await walk(Vector3(8, 0, -44), 15.0)
+	near(game.hero.global_position.y, 14.0, 0.1, "height at %s" % game.hero.global_position)
+	await until(func() -> bool: return game.party.stamina.value == game.party.stamina.maximum, 10.0)
+	await walk(Vector3(14, 0, -60), 15.0)
+	var target: Vector3 = Vector3(36, 0, -84)
+	bot.goal = target
+	await until(func() -> bool: return game.hero.global_position.y < 13.0, 5.0)
+	await press(JUMP)
+	equal(game.party.state, &"glide")
+	await until(func() -> bool: return game.party.grounded, 15.0)
+	near(game.hero.global_position.y, 6.0, 0.1, "height at %s" % game.hero.global_position)
+
+
+func test_last_chest_completes_the_game() -> void:
+	var events: Array[StringName] = []
+	game.goal.happened.connect(func(event: StringName, _data: Dictionary) -> void: events.append(event))
+	for chest: StringName in [&"wood_chest", &"wood_chest", &"high_chest"]:
+		game.goal.note(&"used", {}, chest)
+	equal(events, [&"progressed", &"completed"] as Array[StringName])
+
+
+func test_every_chunk_loads_and_its_entities_are_unique() -> void:
+	var ids: Dictionary[StringName, bool] = {}
+	check(game.streamer.manifest.chunks.size() >= 16)
+	var chests: int = 0
+	for key: Vector2i in game.streamer.manifest.chunks:
+		var chunk: Node3D = (load(game.streamer.manifest.chunks[key]) as PackedScene).instantiate() as Node3D
+		for entity: SimEntity in chunk.find_children("*", "SimEntity", true, false):
+			check(entity.id != &"" and not ids.has(entity.id), "%s in %s" % [entity.id, key])
+			ids[entity.id] = true
+			chests += int(entity is Interactable)
+		chunk.free()
+	equal(chests, game.goal.chests)
+
+
+func test_pause_menu_stops_the_game_and_saves() -> void:
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	menu.open()
+	var tick: int = game.world.tick
+	await ticks(5)
+	equal([game.world.tick, menu.visible], [tick, true])
+	var load_button: Button = menu.get_node("Box/Load") as Button
+	check(load_button.disabled, "nothing to load yet")
+	(menu.get_node("Box/Save") as Button).pressed.emit()
+	check(not load_button.disabled)
+	load_button.pressed.emit()
+	await ticks(3)
+	check(not menu.visible and game.world.tick > tick, "the game does not go on")
+	menu.open()
+	game.free()
+	check(not tree.paused, "the next scene stands still")
+
+
+func test_damaged_save_is_replaced_only_when_asked_again() -> void:
+	check(game.save_game())
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	check(not game.save_game())
+	expect_error("cannot be read")
+	equal(FileAccess.get_file_as_string(path), "damaged")
+	check(game.save_game())
+	check(game.load_game())
+
+
+func test_chest_opens_once_for_a_near_hero_after_its_guards() -> void:
+	game.streamer.ensure_ground(Vector3(-96, 0, 0))
+	var chunk: Node3D = game.streamer.find_chunk(Vector2i(-2, 0))
+	var chest: DemoChest = chunk.get_node("Chest") as DemoChest
+	var uses: Array[StringName] = []
+	chest.entity.happened.connect(func(event: StringName, _data: Dictionary) -> void: uses.append(event))
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 1.2)
+	await ticks(2)
+	await press(INTERACT)
+	check(chest.entity.in_reach() and chest.entity.is_locked())
+	equal(uses, [] as Array[StringName])
+	for guard: SpawnPoint in chest.entity.guards:
+		guard.fighter.combat.lose_health(100000.0, &"", &"")
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 4)
+	await ticks(2)
+	await press(INTERACT)
+	equal(uses, [] as Array[StringName])
+	game.hero.global_position = chest.global_position + Vector3(0, 0, 1.2)
+	await ticks(2)
+	await press(INTERACT)
+	await press(INTERACT)
+	equal(uses, [&"used"] as Array[StringName])
+
+
+func test_hero_that_falls_into_the_sea_or_is_defeated_returns() -> void:
+	var start_place: Vector3 = game.hero.global_position
+	game.hero.global_position = Vector3(0, 0, 130)
+	await ticks(120)
+	check(game.hero.global_position.distance_to(start_place) < 1.0, "the hero is at %s" % game.hero.global_position)
+	for place: int in game.party.members.size():
+		game.party.combat.lose_health(100000.0, &"", &"")
+		await ticks(2)
+	check(game.party.combat.is_defeated())
+	await ticks(160)
+	check(not game.party.combat.is_defeated())
+	for place: int in game.party.members.size():
+		equal(game.party.health_of(place), game.party.members[place].stats.max_health)
+
+
+func start() -> void:
+	game = SCENE.instantiate() as DemoAdventure
+	game.saves.folder = _folder
+	add(game)
+	check(game.streamer.find_chunk(Vector2i(0, 0)) != null, "the hero starts without ground")
+	bot = Bot.new()
+	game.world.set_source(game.party.id, bot)
+	await ticks(5)
+
+
+func walk(to: Vector3, seconds: float) -> void:
+	bot.goal = to
+	await until(func() -> bool: return ((game.hero.global_position - to) * Vector3(1, 0, 1)).length() < 0.5, seconds)
+	check(((game.hero.global_position - to) * Vector3(1, 0, 1)).length() < 0.5, "stuck at %s on the way to %s" % [game.hero.global_position, to])
+	bot.goal = Vector3.INF
+
+
+func press(action: int) -> void:
+	bot.actions = action
+	await ticks(2)
+	bot.actions = 0
+	await ticks(2)
+
+
+## Attacks the closest enemy until none is near.
+func fight() -> void:
+	bot.taps = true
+	for i: int in 60 * 90:
+		var enemy: CombatComponent = game.arena.closest_opponent(game.party.combat, 40.0)
+		if enemy == null:
+			break
+		var away: float = enemy.body.global_position.distance_to(game.hero.global_position)
+		bot.goal = enemy.body.global_position
+		bot.actions = ATTACK | EntityCommand.Action.SKILL if away < 2.0 else 0
+		await ticks(1)
+	bot.taps = false
+	bot.actions = 0
+	check(game.arena.closest_opponent(game.party.combat, 40.0) == null, "the fight did not end")
+
+
+func until(done: Callable, seconds: float) -> void:
+	for i: int in int(seconds * 60):
+		if done.call():
+			return
+		await ticks(1)
