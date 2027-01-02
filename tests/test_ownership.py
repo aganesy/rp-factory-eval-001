@@ -115,5 +115,50 @@ class Merged(Case):
         self.assertNotIn(("GET", "repos/example/project/pulls/1"), self.calls)
 
 
+class Dependency(Case):
+    def test_unmerged_work_is_asked_for_again_and_merged_work_never(self):
+        self.factory.landed = set()
+        self.add(pull(1))
+        self.assertEqual([self.factory.merged(1), self.factory.merged(1)], [False, False])
+        self.add(pull(1, state="closed", merged_at=MERGED))
+        self.assertTrue(self.factory.merged(1))
+        self.calls.clear()
+        self.factory.landed = set()  # A later call starts without the memory of this one.
+        self.assertTrue(self.factory.merged(1))
+        self.assertEqual(self.calls, [])
+
+
+class Coordination(Case):
+    def test_stop_or_new_roster_is_seen_at_once_and_the_rest_within_ten_minutes(self):
+        self.add(pull(3, changed_files=0))
+        with patch.object(pr.time, "time", lambda: self.clock):
+            self.factory.coordination(3)
+            changed = dict(state="closed", draft=False, body="Other", user=dict(login="someone"))
+            self.add(pull(3, changed_files=1, **changed))
+            self.clock += 599
+            seen = self.factory.coordination(3)
+            self.assertEqual(({k: seen[k] for k in changed}, seen["changed_files"]), (changed, 0))
+            self.clock += 1
+            self.assertEqual(self.factory.coordination(3)["changed_files"], 1)
+
+
+class Repository(unittest.TestCase):
+    def factory(self, **changes):
+        info = dict(full_name="Example/Project", permissions=dict(push=True), archived=False, default_branch="trunk")
+        answers = {"user": dict(login="operator"), "repos/example/project": dict(info, **changes)}
+        with patch.object(pr, "origin"), patch.object(pr, "request", lambda path, *args: answers[path]):
+            return pr.Factory("example/project")
+
+    def test_account_and_default_branch_come_from_github(self):
+        factory = self.factory()
+        self.assertEqual((factory.me, factory.base), ("operator", "trunk"))
+
+    def test_repository_without_write_access_is_refused(self):
+        for changes in (dict(permissions=dict(push=False)), dict(permissions=None), dict(archived=True),
+                        dict(full_name="example/renamed")):
+            with self.subTest(changes), self.assertRaisesRegex(pr.Error, "writable repository"):
+                self.factory(**changes)
+
+
 if __name__ == "__main__":
     unittest.main()

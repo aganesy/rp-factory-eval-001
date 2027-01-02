@@ -53,13 +53,15 @@ class FakeGitHub(pr.Factory):
         return dict(sha="b" * 40)
 
 
-class Dependencies(unittest.TestCase):
+class Polls(unittest.TestCase):
     def setUp(self):
         for patcher in (patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}), patch.object(pr, "git"),
                         patch.object(pr.discovery, "brief", side_effect=lambda *a: dict(action="discover"))):
             patcher.start()
             self.addCleanup(patcher.stop)
 
+
+class Dependencies(Polls):
     def chosen(self, github):
         job = github.next(1)
         return job.get("number") if job["action"] == "implement" else job["action"]
@@ -85,11 +87,43 @@ class Dependencies(unittest.TestCase):
         self.assertEqual(self.chosen(github), "discover")
         self.assertIn(WAIT, pr.tags(github.get(5)))
 
+    def test_prerequisite_added_since_the_list_was_read_still_counts(self):
+        listed = draft(5, "3", WAIT)
+        github = FakeGitHub(draft(5, "3,4", WAIT), closed={3: True, 4: False})
+        github.opens = lambda marked=True: [listed]
+        self.assertEqual(self.chosen(github), "discover")
+        self.assertIn(WAIT, pr.tags(github.get(5)))
+
+    def test_incomplete_answer_is_no_merge_state(self):
+        github = FakeGitHub(draft(5, "2,3"))
+        found = dict(data=dict(repository=dict(p2=dict(merged=True), p3=None)))
+        with patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "false"}), patch.object(pr, "request") as request:
+            request.return_value = found
+            self.assertEqual(github.dependency_snapshot(github.opens()), {5: False, 2: True, 3: False})
+            request.return_value = dict(found, errors=[dict(message="Timeout")])
+            with self.assertRaisesRegex(pr.Error, "incomplete"):
+                github.dependency_snapshot(github.opens())
+
     def test_large_backlog_reads_one_page_and_only_older_prs_alone(self):
         closed = {20: True, 21: True, 22: False, 23: True, 24: True}
         github = FakeGitHub(*(draft(30 + n, str(n)) for n in closed), closed=closed)
         self.assertEqual({n: done for n, done in github.dependency_snapshot(github.opens()).items() if n < 30}, closed)
         self.assertEqual(github.read, [20])
+
+
+class Poll(Polls):
+    def test_pr_that_cannot_be_read_does_not_stop_other_work(self):
+        github = FakeGitHub(draft(5), dict(draft(7), draft=False))
+        with patch.object(github, "reconcile", side_effect=pr.Error("GitHub answered 502"), create=True):
+            job = github.next(1)
+        self.assertEqual((job["action"], job["number"]), ("implement", 5))
+        self.assertEqual(job["attention"], [dict(number=7, error="GitHub answered 502")])
+
+    def test_answers_read_ahead_end_with_the_poll(self):
+        github = FakeGitHub(draft(5))
+        github.early = {"/pulls/5": (0, {})}
+        github.next(1)
+        self.assertEqual(github.early, {})
 
 
 if __name__ == "__main__":
