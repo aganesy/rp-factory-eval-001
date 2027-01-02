@@ -20,7 +20,7 @@ class FakeGitHub(pr.Factory):
         self.labelled = {pr.MARK, "P2", "slot:1", *labels}
         self.sha, self.body = SHA, "<!-- pr-factory deps= -->\nText"
         self.comments, self.runs, self.after = [], list(runs), after
-        self.dispatched = []
+        self.dispatched, self.fields = [], dict(state="open", draft=False, merged_at=None)
         for body, age in comments:
             self.add(body, age)
 
@@ -45,7 +45,7 @@ class FakeGitHub(pr.Factory):
     def api(self, suffix, method="GET", payload=None):
         path = suffix.split("?")[0]
         if (method, path) == ("GET", "/pulls/1"):
-            return dict(number=1, html_url="pull/1", title="Change", state="open", draft=False, body=self.body,
+            return dict(number=1, html_url="pull/1", title="Change", body=self.body, **self.fields,
                         user=dict(login=self.me), base=dict(ref=self.base), labels=[dict(name=x) for x in self.labelled],
                         head=dict(sha=self.sha, ref="pr-factory/change", repo=dict(full_name=self.repo)))
         if (method, path) == ("GET", self.workflow_url + "/runs"):
@@ -153,3 +153,33 @@ class Report(unittest.TestCase):
                 self.assertIn(pr.REVIEW, github.labelled)
                 if moment == "record":
                     self.assertNotIn(pr.WATCH, github.labelled)
+
+    def refused(self, github, slot, sha, kind):
+        labels = set(github.labelled)
+        with self.assertRaises(pr.Error):
+            github.report(1, slot, sha, kind, "Clean")
+        self.assertEqual(github.labelled, labels)
+        self.assertNotIn(f"<!-- pr-factory {kind}", github.body)
+
+    def test_outdated_or_finished_review_is_refused(self):
+        self.refused(FakeGitHub(), 2, SHA, "review")
+        self.refused(FakeGitHub(pr.REVIEW), 2, MOVED, "review")
+        for fields in (dict(draft=True), dict(state="closed")):
+            with self.subTest(fields):
+                github = FakeGitHub(pr.REVIEW)
+                github.fields.update(fields)
+                self.refused(github, 2, SHA, "review")
+
+    def test_merged_fix_is_verified_by_its_slot(self):
+        merged = dict(state="closed", merged_at="2026-01-01T12:00:00Z")
+        github = FakeGitHub(pr.REVIEW, pr.VERIFY)
+        github.fields.update(merged)
+        self.refused(github, 2, SHA, "verify")
+        result = github.report(1, 1, SHA, "verify", "The failure is gone")
+        self.assertIn(f"<!-- pr-factory verify {SHA} -->", github.body)
+        # The review of a merged PR stays due.
+        self.assertEqual(github.labelled & {pr.REVIEW, pr.VERIFY, pr.WATCH}, {pr.REVIEW})
+        self.assertNotIn(pr.VERIFY, result["labels"])
+
+    def test_fix_is_not_verified_before_it_is_merged(self):
+        self.refused(FakeGitHub(pr.VERIFY), 1, SHA, "verify")
