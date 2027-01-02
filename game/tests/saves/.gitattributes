@@ -1,0 +1,2 @@
+# The header holds a checksum of the exact bytes.
+*.save -text
