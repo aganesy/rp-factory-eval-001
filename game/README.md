@@ -44,7 +44,8 @@ Tests run faster than real time, with one physics tick per frame. Measure time
 in ticks or with the timers of the engine, never with the system clock.
 
 A test fails on a failed check, on any engine or script error, without any
-check, and after 60 seconds.
+check, and after 60 seconds. If the error is the expected result, call
+`expect_error("part of its text")` after it.
 
 ## Rules
 

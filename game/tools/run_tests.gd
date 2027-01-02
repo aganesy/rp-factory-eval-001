@@ -56,6 +56,7 @@ func _run_file(file: String) -> void:
 
 func _run_test(title: String, test: GameTestCase, method: String) -> void:
 	test.tree = self
+	test.take_errors = _errors.take
 	var state: Dictionary[String, bool] = {"done": false}
 	_call_test(test, method, state)
 	var seconds: float = SECONDS
