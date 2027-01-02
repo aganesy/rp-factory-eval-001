@@ -31,6 +31,9 @@ func _step(command: EntityCommand, delta: float) -> void:
 	combat.can_start = grounded and state in [&"ground", &"fight"]
 	var wanted: Vector3 = direction(command)
 	combat.step(command, Vector2(wanted.x, wanted.z), delta)
+	if combat.elements.is_held():
+		# It may also be on a wall or in the air, where another state decides. Nothing new may start there.
+		command = EntityCommand.create(Vector2.ZERO, command.actions & _held, command.look)
 	super(command, delta)
 
 
