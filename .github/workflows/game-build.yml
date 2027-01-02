@@ -1,0 +1,66 @@
+# Publishes the game of the default branch as one prerelease whose links never change.
+name: Game build
+on:
+  schedule:
+    # 05:37 and 07:37 JST, ahead of the times at which the build is wanted.
+    - cron: '37 20,22 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Export the game and start the Linux build
+        run: bash game/tools/export.sh "$RUNNER_TEMP/game"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: game
+          path: ${{ runner.temp }}/game
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only this job can write, and it runs nothing from the repository.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: game-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: game
+          path: game
+      - name: Replace the files of the prerelease
+        run: |
+          set -euo pipefail
+          cd game
+          files=(openworld-windows.zip openworld-linux.tar.gz openworld-macos.zip)
+          ls -l "${files[@]}" notes.md
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Latest game build" --notes-file notes.md
+          fi
+          id="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .id)"
+          asset() { gh api "repos/$GH_REPO/releases/$id/assets" --jq ".[] | select(.name == \"$1\") | .id"; }
+          # Upload everything first, so that a failed upload leaves the last build in place.
+          for file in "${files[@]}"; do
+            cp "$file" "new-$file"
+            gh release upload "$TAG" "new-$file" --clobber
+          done
+          for file in "${files[@]}"; do
+            old="$(asset "$file")"
+            if [[ -n "$old" ]]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"; fi
+            gh api -X PATCH "repos/$GH_REPO/releases/assets/$(asset "new-$file")" -f name="$file" --silent
+          done
+          gh release edit "$TAG" --prerelease --title "Latest game build" --notes-file notes.md

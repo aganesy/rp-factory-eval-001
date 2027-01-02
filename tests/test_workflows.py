@@ -96,7 +96,8 @@ class Contracts(unittest.TestCase):
 
     def test_scan_expects_the_scheduled_runs_of_these_files(self):
         planned = set()
-        for path in WORKFLOWS:
+        # The scan covers the tests of PR-Factory. Other schedules, such as the game build, report themselves.
+        for path in (x for x in WORKFLOWS if x.name.startswith("pr-factory-")):
             for entry in load(path)["on"].get("schedule", []):
                 minute, hours, *days = entry["cron"].split()
                 self.assertEqual(days, ["*"] * 3)

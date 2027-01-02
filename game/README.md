@@ -43,6 +43,19 @@ A test file is named `test_*.gd`, lies in `tests/` and extends `GameTestCase`:
 A test fails on a failed check, on any engine or script error, without any
 check, and after 60 seconds.
 
+## Build
+
+The workflow `.github/workflows/game-build.yml` exports the default branch
+twice each morning, at 05:37 and 07:37 JST, and can be started manually. It
+replaces the files of the prerelease `game-latest`, so the links stay the same.
+If the export fails or the game does not run, the last build stays there.
+
+    bash game/tools/export.sh /tmp/game  # The same builds, in an empty folder.
+
+The first export downloads 1.3 GB of export templates and keeps 300 MB of them.
+`templates.sh` verifies them like `godot.sh`. Change the version in both files.
+Describe new controls in `CONTROLS.md`, which the release notes include.
+
 ## Rules
 
 - Declare all types. An untyped declaration is an error.
