@@ -1,0 +1,1 @@
+{"refuse": ["((\\w+=\\S*|env|time|timeout|\\d+[smh]?|bash|sh) )*(\\S*/)?tools/test\\.sh$"]}
