@@ -72,6 +72,14 @@ class Transitions(Cases):
         self.assertEqual(len(github.comments), 1)
         self.assertIsNone(github.mergeable(github.get(7), fresh=True))
 
+    def test_change_that_github_did_not_keep_is_not_reported_as_done(self):
+        github = GitHub(pull(7, "slot:2", draft=False), pull(8, "slot:4"), pull(9, "slot:3", pr.WORK))
+        with patch.object(github, "labels"), self.assertRaisesRegex(pr.Error, "refusal not confirmed"):
+            github.refuse(7, 2, SHA)
+        self.assertEqual(github.comments, [])
+        with patch.object(github, "api"), self.assertRaisesRegex(pr.Error, "close not confirmed"):
+            github.duplicate(9, 3, 8)
+
     def test_only_the_assigned_slot_records_a_refusal(self):
         github = GitHub(pull(7, "slot:2", draft=False))
         self.refused(github, "assigned Ready PR", lambda: github.refuse(7, 3, SHA))
