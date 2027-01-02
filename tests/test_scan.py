@@ -1,4 +1,5 @@
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
 import monitor
 
@@ -33,7 +34,7 @@ class GitHub:
         self.issue = dict(number=3, pull_request={}, user=author, labels=[dict(name=label)])
         self.feeds = {"/issues": [], "/issues/comments": comments, "/pulls/comments": inlines,
                       "/pulls/3/reviews": reviews}
-        self.seen = seen
+        self.seen, self.history = seen, []
 
     def get(self, n):
         return dict(number=n)
@@ -53,6 +54,9 @@ class GitHub:
     def api(self, path):
         if path == "/issues/3":
             return self.issue
+        if path.startswith("/issues?"):
+            self.query = {k: v[0] for k, v in parse_qs(urlsplit(path).query).items()}
+            return self.history
         if path.startswith("/actions/runs?"):
             return dict(total_count=0, workflow_runs=[])
         feed, _, item = path.rpartition("/")
@@ -104,6 +108,58 @@ class Scan(unittest.TestCase):
                          ([("comment", 11)], []))
 
 
+class Window(unittest.TestCase):
+    """Reviews show up only on PRs that changed, unless a sweep reads the history page by page."""
+
+    def setUp(self):
+        self.github = GitHub(reviews=[review(13, OPERATOR)])
+
+    def test_review_of_a_changed_pr_is_found(self):
+        self.assertEqual(self.github.scan(), ([], []))
+        self.github.feeds["/issues"] = [self.github.issue]
+        self.assertEqual(self.github.scan(), ([("review", 13)], []))
+
+    def test_changed_issue_or_foreign_pr_is_not_read(self):
+        issue = {k: v for k, v in self.github.issue.items() if k != "pull_request"}
+        for found in (issue, dict(self.github.issue, user=STRANGER)):
+            with self.subTest(found=found):
+                self.github.feeds["/issues"] = self.github.history = [found]
+                self.assertEqual(self.github.scan(sweep=1), ([], []))
+
+    def test_sweep_reads_one_page_of_the_history(self):
+        self.github.history = [self.github.issue]
+        self.assertEqual(self.github.scan(sweep=2), ([("review", 13)], []))
+        # Ascending creation order keeps the pages stable between two scans.
+        self.assertEqual({k: self.github.query[k] for k in ("state", "sort", "direction", "page")},
+                         dict(state="all", sort="created", direction="asc", page="2"))
+
+    def test_sweep_continues_until_a_page_is_not_full(self):
+        for size, following in ((100, 3), (99, None)):
+            with self.subTest(size=size):
+                self.github.history = [dict(self.github.issue, user=STRANGER)] * size
+                self.assertEqual(monitor.scan(self.github, SINCE, UNTIL, sweep=2)["next_sweep_page"], following)
+
+    def test_invalid_window_or_page_is_refused(self):
+        for since, until, sweep in ((UNTIL, SINCE, False), (SINCE, "2999-01-01T00:00:00Z", False), (SINCE, UNTIL, 0),
+                                    (SINCE, UNTIL, -1)):
+            with self.subTest(since=since, until=until, sweep=sweep), self.assertRaises(ValueError):
+                monitor.scan(self.github, since, until, sweep=sweep)
+
+    def test_items_up_to_the_end_of_the_window_count(self):
+        later = dict(updated_at="2026-01-01T02:00:01Z")
+        github = GitHub(comments=[comment(11, OPERATOR, updated_at=UNTIL), comment(12, OPERATOR, **later)],
+                        reviews=[review(13, OPERATOR, submitted_at=UNTIL), review(14, OPERATOR, **later)])
+        self.assertEqual(github.scan(), ([("comment", 11), ("review", 13)], []))
+
+    def test_item_read_twice_is_reported_once(self):
+        # A page can shift while it is read.
+        self.assertEqual(GitHub(comments=[comment(11, OPERATOR)] * 2).scan(), ([("comment", 11)], []))
+
+    def test_imitated_helper_record_is_held(self):
+        github = GitHub(comments=[comment(11, STRANGER, body="<!-- pr-factory seen x -->")])
+        self.assertEqual(github.scan(), ([], [("comment", 11)]))
+
+
 class FeedbackKinds(unittest.TestCase):
     def read(self, kind, data):
         github = GitHub(**{dict(inline="inlines", review="reviews")[kind]: [data]})
@@ -127,6 +183,15 @@ class FeedbackKinds(unittest.TestCase):
             with self.subTest(url=url):
                 self.refused("inline", inline(12, OPERATOR, pull_request_url=url))
                 self.refused("review", review(13, OPERATOR, pull_request_url=url))
+
+    def test_answer_with_another_id_or_without_a_time_is_refused(self):
+        for changed in (dict(id=99), dict(updated_at=None)):
+            with self.subTest(changed=changed):
+                github = GitHub(inlines=[inline(12, OPERATOR)])
+                data = inline(12, OPERATOR, **changed)
+                github.api = lambda path: data
+                with self.assertRaisesRegex(ValueError, "outside the approved scope"):
+                    monitor.feedback(github, 3, "inline", 12, monitor.event_key(3, "inline", data, data["updated_at"]))
 
     def test_unsubmitted_review_is_refused(self):
         self.refused("review", review(13, OPERATOR, submitted_at=None, updated_at=STAMP))
