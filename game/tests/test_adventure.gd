@@ -69,13 +69,11 @@ func test_camp_is_cleared_the_chest_opened_and_the_game_continued() -> void:
 	await walk(chest.global_position + Vector3(0, 0, 1.5), 15.0)
 	await press(INTERACT)
 	equal(game.goal.opened, ["wood_chest"] as Array[String])
-	check(game.save_game())
+	# The chest saved the game by itself.
 	var place: Vector3 = game.hero.global_position
 	var health: float = game.party.combat.health
 	game.free()
 	await start()
-	check(game.load_game())
-	await ticks(5)
 	check(game.hero.global_position.distance_to(place) < 0.1, "the hero is at %s" % game.hero.global_position)
 	near(game.party.combat.health, health)
 	chest = game.streamer.find_chunk(Vector2i(-2, 0)).get_node("Chest") as DemoChest
@@ -140,6 +138,35 @@ func test_pause_menu_stops_the_game_and_saves() -> void:
 	check(not tree.paused, "the next scene stands still")
 
 
+func test_start_again_forgets_the_progress() -> void:
+	var written: Array[String] = []
+	game.saves.saved.connect(func(slot: String) -> void: written.append(slot))
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(10)
+	equal(written, [DemoAdventure.SLOT] as Array[String], "a chest saves once")
+	game.start_again()
+	check(not game.has_save())
+	await ticks(3)
+	check(tree.current_scene is DemoAdventure)
+	equal((tree.current_scene as DemoAdventure).goal.opened, [] as Array[String])
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_damaged_save_starts_a_new_game_and_stays() -> void:
+	check(game.save_game())
+	game.free()
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	await start()
+	expect_error("is no save")
+	equal(game.goal.opened, [] as Array[String])
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(2)
+	expect_error("cannot be read")
+	equal(FileAccess.get_file_as_string(path), "damaged")
+
+
 func test_damaged_save_is_replaced_only_when_asked_again() -> void:
 	check(game.save_game())
 	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
@@ -149,6 +176,46 @@ func test_damaged_save_is_replaced_only_when_asked_again() -> void:
 	equal(FileAccess.get_file_as_string(path), "damaged")
 	check(game.save_game())
 	check(game.load_game())
+
+
+func test_damaged_save_falls_back_to_the_one_before() -> void:
+	var message: Label = game.get_node("Hud/Message") as Label
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	var first: Vector3 = game.hero.global_position
+	check(game.save_game())
+	game.hero.global_position += Vector3(3, 0, 0)
+	check(game.save_game())
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	check(game.load_game())
+	expect_error("is no save")
+	check(game.hero.global_position.distance_to(first) < 0.05, "hero at %s" % game.hero.global_position)
+	check("damaged" in message.text, message.text)
+	check(game.save_game(), "the player knows already that the save is damaged")
+	check(game.load_game())
+	equal(message.text, "Loaded")
+	# A chest that the player opens after the fallback is saved too.
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	check(game.load_game())
+	expect_error("is no save")
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(3)
+	equal(game.saves.inspect(DemoAdventure.SLOT), SaveGame.Result.OK)
+
+
+func test_save_of_a_newer_game_is_not_passed_over() -> void:
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	check(game.save_game())
+	check(game.save_game())
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"format": 99}\n{}')
+	check(not game.load_game())
+	expect_error("has format 99")
+	check(not game.save_game(), "replaced without asking")
+	expect_error("has format 99")
+	# The player may save again now, but a chest may not decide that.
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(3)
+	expect_error("has format 99")
+	equal(game.saves.inspect(DemoAdventure.SLOT), SaveGame.Result.NEWER)
 
 
 func test_chest_opens_once_for_a_near_hero_after_its_guards() -> void:
@@ -194,7 +261,8 @@ func start() -> void:
 	game = SCENE.instantiate() as DemoAdventure
 	game.saves.folder = _folder
 	add(game)
-	check(game.streamer.find_chunk(Vector2i(0, 0)) != null, "the hero starts without ground")
+	var place: Vector3 = game.hero.global_position / game.streamer.manifest.chunk_size
+	check(game.streamer.find_chunk(Vector2i(roundi(place.x), roundi(place.z))) != null, "the hero starts without ground")
 	bot = Bot.new()
 	game.world.set_source(game.party.id, bot)
 	await ticks(5)
