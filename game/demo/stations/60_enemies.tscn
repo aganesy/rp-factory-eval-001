@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://demo/enemy_station.gd" id="1"]
+[ext_resource type="Script" path="res://demo/block.gd" id="2"]
+[ext_resource type="Script" path="res://addons/openworld/enemies/spawn_point.gd" id="3"]
+[ext_resource type="PackedScene" path="res://demo/enemies/brute.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://demo/enemies/slinger.tscn" id="5"]
+[ext_resource type="Script" path="res://addons/openworld/presentation/damage_numbers.gd" id="6"]
+
+[node name="Enemies" type="Node3D"]
+script = ExtResource("1")
+title = "Enemies"
+description = "a red brute hits, a violet slinger shoots. Watch their warnings"
+
+[node name="BruteCamp" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, 0, -2)
+
+[node name="Spawn" type="Node" parent="BruteCamp"]
+script = ExtResource("3")
+id = &"brute_camp"
+enemy = ExtResource("4")
+respawn_time = 10.0
+
+[node name="SlingerCamp" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0, -7)
+
+[node name="Spawn" type="Node" parent="SlingerCamp"]
+script = ExtResource("3")
+id = &"slinger_camp"
+enemy = ExtResource("5")
+respawn_time = 10.0
+
+[node name="Cover" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.25, 1)
+script = ExtResource("2")
+size = Vector3(4, 2.5, 0.6)
+
+[node name="Fence" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.5, 3)
+script = ExtResource("2")
+size = Vector3(5, 1, 0.5)
+color = Color(0.72, 0.5, 0.3, 1)
+
+[node name="DamageNumbers" type="Node3D" parent="."]
+script = ExtResource("6")

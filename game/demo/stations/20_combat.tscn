@@ -1,0 +1,25 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://demo/combat_station.gd" id="1"]
+[ext_resource type="PackedScene" path="res://demo/training_target.tscn" id="2"]
+[ext_resource type="Script" path="res://addons/openworld/presentation/damage_numbers.gd" id="3"]
+
+[node name="Combat" type="Node3D"]
+script = ExtResource("1")
+title = "Combat"
+description = "hit the targets with a combo of three attacks and a skill, or dodge"
+controls = PackedStringArray("Left click / X: attack, again for a combo", "E / LB: skill", "Right click / press left stick: dodge")
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="First" parent="Targets" instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)
+
+[node name="Second" parent="Targets" instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 3)
+
+[node name="Third" parent="Targets" instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 0)
+
+[node name="DamageNumbers" type="Node3D" parent="."]
+script = ExtResource("3")
