@@ -8,15 +8,22 @@ var reactions: ReactionTable
 
 ## Weak references, because each fighter refers to its arena.
 var _fighters: Dictionary[StringName, WeakRef] = {}
+## IDs of the fighters in each team, so that nobody has to look for opponents among its allies.
+var _teams: Dictionary[StringName, Dictionary] = {}
 
 
 func add(fighter: CombatComponent) -> void:
+	remove(fighter.id())
 	_fighters[fighter.id()] = weakref(fighter)
+	_teams.get_or_add(fighter.stats.team, {})[fighter.id()] = true
 	fighter.arena = self
 
 
 func remove(id: StringName) -> void:
 	_fighters.erase(id)
+	for team: StringName in _teams.keys():
+		if _teams[team].erase(id) and _teams[team].is_empty():
+			_teams.erase(team)
 
 
 ## Returns null for a fighter that is not here any more.
@@ -26,20 +33,22 @@ func find(id: StringName) -> CombatComponent:
 
 
 ## Returns the living fighter of another team that is closest to [param seeker], or null if none is within
-## [param distance]. Every enemy may ask in every tick.
+## [param distance]. Every enemy may ask in every tick, so give large groups a team.
 func closest_opponent(seeker: CombatComponent, distance: float) -> CombatComponent:
 	var from: Vector3 = seeker.body.global_position
 	var closest: CombatComponent = null
 	var best: float = distance * distance
-	for id: StringName in _fighters:
-		var fighter: CombatComponent = find(id)
-		if fighter == null or fighter == seeker or fighter.is_defeated() or seeker.is_ally(fighter) \
-				or not fighter.body.is_inside_tree():
+	for team: StringName in _teams:
+		if team == seeker.stats.team and not team.is_empty():
 			continue
-		var away: float = from.distance_squared_to(fighter.body.global_position)
-		if away < best or away == best and (closest == null or String(id) < String(closest.id())):
-			best = away
-			closest = fighter
+		for id: StringName in _teams[team]:
+			var fighter: CombatComponent = find(id)
+			if fighter == null or fighter == seeker or fighter.is_defeated() or not fighter.body.is_inside_tree():
+				continue
+			var away: float = from.distance_squared_to(fighter.body.global_position)
+			if away < best or away == best and (closest == null or String(id) < String(closest.id())):
+				best = away
+				closest = fighter
 	return closest
 
 
@@ -51,7 +60,7 @@ func fighters() -> Array[CombatComponent]:
 		if find(id):
 			ids.append(id)
 		else:
-			_fighters.erase(id)
+			remove(id)
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	var found: Array[CombatComponent] = []
 	for id: StringName in ids:

@@ -14,7 +14,12 @@ enum Act { NONE, ATTACK, SKILL, DODGE }
 ## Steps add up rounding errors. Times this close are equal.
 const EPSILON: float = 0.00001
 
-var stats: CombatStats
+var stats: CombatStats:
+	set(value):
+		stats = value
+		# The arena sorts its fighters by team.
+		if arena and arena.find(id()) == self:
+			arena.add(self)
 ## Normal attacks in the order of the combo.
 var combo: Array[AttackData] = []
 var skill: AttackData

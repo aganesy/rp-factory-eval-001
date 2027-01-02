@@ -234,6 +234,26 @@ func test_arena_finds_the_closest_living_opponent() -> void:
 	equal(arena.closest_opponent(seeker.combat, 5.0).id(), &"b")
 
 
+func test_arena_follows_changes_of_teams_and_removals() -> void:
+	var seeker: Fighter = character(&"seeker", &"monsters", Vector3.ZERO)
+	var other: Fighter = character(&"other", &"party", Vector3(2, 0, 0))
+	var loner: Fighter = character(&"loner", &"", Vector3(3, 0, 0))
+	var stranger: Fighter = character(&"stranger", &"", Vector3(3.5, 0, 0))
+	for made: Fighter in [seeker, other, loner, stranger]:
+		arena.add(made.combat)
+	equal(arena.closest_opponent(seeker.combat, 5.0).id(), other.id)
+	var changed: CombatStats = CombatStats.new()
+	changed.team = &"monsters"
+	other.combat.stats = changed
+	equal(arena.closest_opponent(seeker.combat, 5.0).id(), loner.id, "it has joined the team")
+	equal(arena.closest_opponent(loner.combat, 5.0).id(), stranger.id, "without a team everyone is an opponent")
+	arena.remove(&"loner")
+	arena.remove(&"stranger")
+	check(arena.closest_opponent(seeker.combat, 5.0) == null)
+	loner.combat.stats = CombatStats.new()
+	check(arena.closest_opponent(seeker.combat, 5.0) == null, "new stats must not bring it back")
+
+
 func test_arena_and_fighters_are_freed_together() -> void:
 	var made: Fighter = character(&"alone", &"", Vector3.ZERO)
 	var other: CombatArena = CombatArena.new()
