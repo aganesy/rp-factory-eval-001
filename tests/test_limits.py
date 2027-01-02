@@ -59,3 +59,23 @@ class Limits(unittest.TestCase):
         for command in ("sleep 20", "echo 'sleep 99'"):
             with self.subTest(command):
                 self.assertIsNone(limits.idle(command))
+
+    def test_text_that_only_mentions_a_test_run_passes(self):
+        for command in ("git commit -m 'first; pytest'", "cat > notes.md <<'END'\npytest\nEND\n"):
+            with self.subTest(command):
+                self.assertIsNone(self.refused(command))
+        self.assertIn("would run", self.refused("cat > run.sh <<'END'\npytest\nEND\n") or "")
+
+    def test_runner_options_are_understood(self):
+        # The value of an option names no test, and some options select few tests by themselves.
+        for command in ("pytest -n 1 tests/test_1.py", "pytest --lf", "vitest run --changed"):
+            with self.subTest(command):
+                self.assertIsNone(self.refused(command))
+
+    def test_printing_large_files_is_recognized(self):
+        (self.folder / "large.log").write_text("x" * 50_000)
+        (self.folder / "small.log").write_text("x" * 1_000)
+        self.assertIn("50 KB", limits.flood("cat large.log", self.folder) or "")
+        for command in ("cat small.log", "cat large.log | head", "cat missing.log"):
+            with self.subTest(command):
+                self.assertIsNone(limits.flood(command, self.folder))
