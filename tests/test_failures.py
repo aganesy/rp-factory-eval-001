@@ -146,6 +146,17 @@ class ScheduledFailure(unittest.TestCase):
         self.github.comment(number, "<!-- pr-factory duplicate 9 -->\nClosed.")
         self.assertTrue(self.report()["handled"])
 
+    def test_failure_after_the_fix_of_a_closed_duplicate_opens_another_pr(self):
+        number = self.report()["number"]
+        self.github.pulls[number]["state"] = "closed"
+        self.github.pulls[9] = dict(self.github.pulls[number], number=9, head=dict(ref="pr-factory/other", sha=BASE))
+        self.github.comment(number, "<!-- pr-factory duplicate 9 -->\nClosed.")
+        self.merge(9, RUN)
+        # The run is older than the fix in the kept PR, so that fix may already have solved it.
+        self.assertTrue(self.report(BASE)["handled"])
+        again = self.report(LATER)
+        self.assertEqual((again["created"], again.get("handled")), (True, None))
+
     def test_unknown_test_or_short_sha_is_refused(self):
         with self.assertRaisesRegex(pr.Error, "no file of that commit"):
             self.report(test="tests/test_other.py")
