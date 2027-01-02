@@ -16,7 +16,7 @@ class GitHub(pr.Factory):
                                  mergeable=True, mergeable_state="clean", head=dict(sha=SHA, ref="pr-factory/change"),
                                  labels=self.named("slot:2", "P2")), **fields)
         self.later, self.ready, self.shared = later or {}, list(ready), list(shared)
-        self.refusals, self.info, self.writes = list(refusals), {}, []
+        self.refusals, self.info, self.writes, self.merged_answer = list(refusals), {}, [], True
 
     @staticmethod
     def named(*labels):
@@ -47,7 +47,7 @@ class GitHub(pr.Factory):
         self.writes.append((method, suffix, payload))
         if self.refusals:
             raise self.refusals.pop(0)
-        return dict(merged=True, sha=TIP)
+        return dict(merged=self.merged_answer, sha=TIP)
 
 
 class Merge(unittest.TestCase):
@@ -74,6 +74,7 @@ class Merge(unittest.TestCase):
     def test_change_during_the_ci_queries_stops_the_merge(self):
         for later in (dict(labels=GitHub.named("slot:2", "P2", "merge:refused")),
                       dict(labels=GitHub.named("slot:2", "P2", "blocked")),
+                      dict(labels=GitHub.named("slot:2", "P2", pr.DISPATCH)),
                       dict(labels=GitHub.named("slot:3", "P2")), dict(draft=True), dict(state="closed"),
                       dict(head=dict(sha=MOVED, ref="pr-factory/change"))):
             with self.subTest(later=later):
@@ -109,3 +110,35 @@ class Merge(unittest.TestCase):
                 with self.assertRaises(pr.Error):
                     github.merge(7, 2, SHA)
                 self.assertEqual(len(github.writes), calls)
+
+    def test_stopped_run_or_lost_slot_cannot_merge(self):
+        stopped = ValueError("session stopped or unexpected coordination PR")
+        for answer, message in ((stopped, "session stopped"), ([[1, 2]], "roster changed")):
+            with self.subTest(message=message):
+                github = GitHub()
+                github.ticket = "ticket"
+                with patch.object(pr.sessions, "check_in", side_effect=answer):
+                    with self.assertRaisesRegex((ValueError, pr.Error), message):
+                        github.merge(7, 2, SHA)
+                self.assertEqual(github.writes, [])
+
+    def test_run_stopped_between_two_attempts_ends_the_retry(self):
+        github = GitHub(refusals=[pr.Error("HTTP 405")])
+        github.ticket = "ticket"
+        with patch.object(pr.sessions, "check_in", side_effect=[[1, 2, 3, 4, 5], ValueError("session stopped")]):
+            with self.assertRaisesRegex(ValueError, "session stopped"):
+                github.merge(7, 2, SHA)
+        self.assertEqual(len(github.writes), 1)
+
+    def test_new_slots_do_not_stop_a_merge(self):
+        github = GitHub()
+        github.ticket = "ticket"
+        with patch.object(pr.sessions, "check_in", return_value=[1, 2, 3, 4, 5, 6]) as check_in:
+            self.assertTrue(github.merge(7, 2, SHA)["merged"])
+        check_in.assert_called_once_with(github, "ticket")
+
+    def test_unconfirmed_answer_is_not_a_merge(self):
+        github = GitHub()
+        github.merged_answer = False
+        with self.assertRaisesRegex(pr.Error, "merge not confirmed"):
+            github.merge(7, 2, SHA)
