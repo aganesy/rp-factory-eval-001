@@ -90,6 +90,28 @@ func test_slot_without_its_file_comes_back() -> void:
 	equal(save.inspect("one"), SaveGame.Result.MISSING, "a deleted slot stays away")
 
 
+func test_save_over_a_missing_file_keeps_the_last_one_as_the_backup() -> void:
+	for level: int in [1, 2]:
+		hero["level"] = level
+		save.save("one")
+	DirAccess.rename_absolute(save.folder.path_join("one.save"), save.folder.path_join("one.save.new"))
+	hero["level"] = 3
+	equal(save.save("one"), SaveGame.Result.OK)
+	save.load_slot("one", true)
+	equal(int(hero["level"]), 2)
+
+
+func test_backup_of_a_newer_game_is_not_lost_without_its_slot() -> void:
+	var newer: String = '{"format":2}\nsomething else'
+	save.save("one")
+	_write("one.backup", newer)
+	DirAccess.remove_absolute(save.folder.path_join("one.save"))
+	equal(save.inspect("one"), SaveGame.Result.NEWER)
+	equal(save.save("one"), SaveGame.Result.NEWER)
+	expect_error("format 2")
+	equal(_text("one.backup"), newer)
+
+
 func test_damaged_save_is_reported_and_kept() -> void:
 	save.save("one")
 	save.save("one")
