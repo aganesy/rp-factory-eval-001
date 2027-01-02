@@ -1,9 +1,14 @@
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import types
 import unittest
+from unittest.mock import patch
 
 import setup_ci
 
@@ -195,6 +200,55 @@ class Pending(unittest.TestCase):
         fork = pull(4, "pr-factory/setup-a")
         fork["head"]["repo"] = dict(full_name="stranger/project")
         self.assertEqual(setup_ci.pending(FakeGitHub(pulls=[fork, pull(6, "pr-factory/change")])), [])
+
+
+class Operation(unittest.TestCase):
+    """PF setup changes GitHub or the project only with the option that says so."""
+
+    def setup(self, *options, labels=("pr-factory",), text="{}", **fields):
+        github = FakeGitHub(**fields)
+        found = github.pages
+        github.pages = lambda suffix, **filters: ([dict(name=x) for x in labels] if suffix == "/labels"
+                                                  else found(suffix, **filters))
+        github.setup = lambda: self.calls.append("labels") or "labels"
+        github.authentication = "connected"
+        self.calls, chosen = [], ("labels", "check", "publish", "prepare", "existing")
+        a = types.SimpleNamespace(daily_prs=100, **{x: x in options for x in chosen})
+
+        def step(name, result):
+            return lambda *args: self.calls.append((name, args[-1])) or result
+        with contextlib.ExitStack() as patches:
+            for name, value in (("folder_for", lambda *args: Path(".")), ("staged", step("staged", dict(tree=TREE))),
+                                ("publish", step("publish", "published")), ("prepare", step("prepare", "prepared")),
+                                ("settings", lambda f: {}), ("permissions", lambda *args: {}),
+                                ("on_host", lambda report, hosted: report), ("inventory", lambda *args: {})):
+                patches.enter_context(patch.object(setup_ci, name, value))
+            patches.enter_context(patch.object(setup_ci.sys, "stdin", io.StringIO(text)))
+            return setup_ci.setup(github, a, None, None, {"pr-factory": "color"})
+
+    def test_audit_and_check_change_nothing(self):
+        self.assertEqual((self.setup(labels=())["missing_labels"], self.calls), (["pr-factory"], []))
+        self.assertEqual(self.setup("check"), dict(tree=TREE))
+        self.assertEqual(self.calls, [("staged", "example/project")])
+
+    def test_labels_are_created_without_an_audit(self):
+        self.assertEqual((self.setup("labels"), self.calls), ("labels", ["labels"]))
+
+    def test_publishing_needs_the_labels(self):
+        decision = dict(tree=TREE)
+        self.assertEqual(self.setup("publish", text=json.dumps(decision)), "published")
+        self.assertEqual(self.calls, [("staged", "example/project"), ("publish", decision)])
+        with self.assertRaisesRegex(ValueError, "prepare labels"):
+            self.setup("publish", labels=())
+        self.assertNotIn("publish", [x[0] for x in self.calls])
+
+    def test_preparing_waits_for_an_open_setup_pr(self):
+        self.assertEqual((self.setup("prepare"), self.calls), ("prepared", [("prepare", False)]))
+        # Custom CI needs no commands, so nothing is read.
+        self.assertEqual((self.setup("prepare", "existing", text=""), self.calls), ("prepared", [("prepare", True)]))
+        with self.assertRaisesRegex(ValueError, "inspect open setup PR"):
+            self.setup("prepare", pulls=[pull(4, "pr-factory/setup-a")])
+        self.assertEqual(self.calls, [])
 
 
 if __name__ == "__main__":
