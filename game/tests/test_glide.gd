@@ -99,6 +99,15 @@ func test_updraft_lifts_only_inside_and_only_a_glider() -> void:
 	near(motor.velocity.y, -glide.settings.fall_speed, 0.001, "outside")
 
 
+func test_strongest_of_several_updrafts_counts() -> void:
+	for speed_of_air: float in [3.0, 9.0, 5.0]:
+		var updraft: Updraft = Updraft.new()
+		updraft.speed = speed_of_air
+		add(updraft)
+	equal(Updraft.speed_at(tree, Vector3(0, 1, 0)), 9.0)
+	equal(Updraft.speed_at(tree, Vector3(0, -1, 0)), 0.0, "below them")
+
+
 func test_updraft_carries_no_higher_than_its_top() -> void:
 	var updraft: Updraft = Updraft.new()
 	updraft.height = 24.0
