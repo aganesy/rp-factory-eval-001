@@ -39,7 +39,8 @@ class GitHub(pr.Factory):
 
     def changed_since(self, p, since, tested=None):
         self.current = dict(self.current, **self.later)
-        return self.shared, TIP
+        self.compared = since, tested
+        return [] if tested == TIP else self.shared, TIP
 
     def api(self, suffix, method="GET", payload=None):
         if method == "GET":
@@ -90,6 +91,13 @@ class Merge(unittest.TestCase):
 
     def test_files_changed_on_the_base_need_a_test_first(self):
         self.refused(GitHub(shared=["app.py"]), f"changed files of this PR.*app.py.*--tested {TIP}")
+
+    def test_changes_are_compared_since_the_checks_or_the_tested_commit(self):
+        for tested in (None, TIP):
+            with self.subTest(tested=tested):
+                github = GitHub(shared=["app.py"] if tested else [])
+                self.assertTrue(github.merge(7, 2, SHA, tested=tested)["merged"])
+                self.assertEqual(github.compared, ("2026-01-01T00:00:00Z", tested))
 
     def test_disabled_method_is_not_used(self):
         github = GitHub()

@@ -81,6 +81,24 @@ class Commands(unittest.TestCase):
         self.call("--worker", TICKET, "next", "1", "--active", "1,2,3,4,5")
         self.assertEqual(self.factories[0].active, (1, 2))
 
+    def test_options_reach_the_operation_in_their_place(self):
+        other, time = "c" * 40, "2026-01-01T00:00:00Z"
+        for argv, expected in (
+                (["merge", "7", "1", SHA, "--tested", other, "--method", "rebase"], ("merge", 7, 1, SHA, "rebase", other)),
+                (["ready", "7", "1", SHA, "work", "--dispatch"], ("ready", 7, 1, SHA, "work", [["true"]], True)),
+                (["ready", "7", "1", SHA, "work"], ("ready", 7, 1, SHA, "work", [["true"]], False)),
+                (["handoff", "7", "1", SHA, "2", "--stopped"], ("handoff", 7, 1, SHA, 2, '[["true"]]', True)),
+                (["handoff", "7", "1", SHA, "2"], ("handoff", 7, 1, SHA, 2, '[["true"]]', False)),
+                (["duplicate", "7", "1", "8"], ("duplicate", 7, 1, 8)),
+                (["verify", "7", "1", SHA], ("report", 7, 1, SHA, "verify", '[["true"]]')),
+                (["block", "7"], ("hold", 7, False, '[["true"]]')),
+                (["unblock", "7"], ("hold", 7, True, '[["true"]]')),
+                (["scan", time, "--until", "2026-01-02T00:00:00Z", "--scheduled"],
+                 ("scan", time, "2026-01-02T00:00:00Z", [], True, None, []))):
+            with self.subTest(argv=argv):
+                self.call(*argv, stdin='[["true"]]')
+                self.assertEqual(self.calls, [expected])
+
     def test_repository_must_be_pinned(self):
         with patch.object(pr.sys, "argv", ["pr.py", "status"]), self.assertRaisesRegex(pr.Error, "pin --repo"):
             pr.main(pr.args())
