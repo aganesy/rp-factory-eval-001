@@ -33,6 +33,18 @@ func test_stops_in_front_of_a_wall() -> void:
 	check(camera.camera().global_position.z > 1.0, "camera at %s" % camera.camera().global_position)
 
 
+func test_target_does_not_push_the_camera_forward() -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	var holder: CollisionShape3D = CollisionShape3D.new()
+	holder.shape = SphereShape3D.new()
+	holder.position = Vector3(0, 2.0, 2.5)  # In the way of the camera, like a cape or a large weapon.
+	body.add_child(holder)
+	add(body)
+	var camera: OrbitCamera = make(body)
+	await ticks(5)
+	near(camera.camera().global_position.distance_to(camera.global_position), camera.settings.distance, 0.05)
+
+
 func test_pitch_stays_in_its_limits_and_the_source_gets_the_view() -> void:
 	var camera: OrbitCamera = make(add(Node3D.new()) as Node3D)
 	var source: PlayerCommandSource = PlayerCommandSource.new()
