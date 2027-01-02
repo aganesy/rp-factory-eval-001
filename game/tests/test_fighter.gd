@@ -145,10 +145,15 @@ func test_attack_area_is_visible_only_before_and_during_the_hit() -> void:
 	await play([ATTACK, 0, 0])
 	check(shown.visible)
 	equal((shown.material_override as StandardMaterial3D).albedo_color, shown.warning_colour)
+	near(shown.global_position.distance_to(hero.body().global_position + hero.combo[0].hit_offset), 0.0, 0.01)
 	await play(wait(5))
 	equal((shown.material_override as StandardMaterial3D).albedo_color, shown.active_colour)
 	await play(wait(8))
 	check(not shown.visible)
+	await play(wait(20))
+	await play([SKILL, 0, 0])
+	check(shown.visible)
+	near(shown.get_aabb().size.x * shown.scale.x, hero.skill.hit_radius * 2.0, 0.01, "as wide as the hit")
 
 
 func wait(count: int) -> Array:

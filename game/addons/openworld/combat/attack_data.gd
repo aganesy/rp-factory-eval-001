@@ -16,6 +16,9 @@ extends Resource
 @export var hits_own_team: bool = false
 ## Time from the start until the attack can be used again. Normal attacks have none.
 @export_range(0.0, 600.0) var cooldown: float = 0.0
+## Element that a hit puts on the target, if any. See [ReactionTable].
+@export var element: ElementData
+@export_range(0.0, 100.0, 0.05) var element_strength: float = 1.0
 
 
 func duration() -> float:

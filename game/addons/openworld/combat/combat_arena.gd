@@ -3,6 +3,8 @@ extends RefCounted
 ## Knows the fighters that can hit each other. One arena usually serves a whole world.
 
 var formula: DamageFormula = DamageFormula.new()
+## What elements do to each other. Without a table they stay on a target, but never react.
+var reactions: ReactionTable
 
 ## Weak references, because each fighter refers to its arena.
 var _fighters: Dictionary[StringName, WeakRef] = {}

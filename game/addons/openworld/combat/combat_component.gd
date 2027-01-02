@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## Events of the entity: [code]attack_started[/code], [code]damaged[/code], [code]dodged[/code],
 ## [code]healed[/code] and [code]defeated[/code]. An attacker also reports [code]hit[/code].
+## Elements add [code]element_applied[/code], [code]reacted[/code] and [code]released[/code].
 
 enum Act { NONE, ATTACK, SKILL, DODGE }
 
@@ -33,9 +34,12 @@ var elapsed: float = 0.0
 ## Position of the current or next attack in the combo.
 var combo_index: int = 0
 var skill_cooldown: float = 0.0
+var elements: ElementStatus = ElementStatus.new()
 
 var _entity: SimEntity
 var _hit: Array[StringName] = []
+## Fighters that have already reacted to the current attack.
+var _reacted: Array[StringName] = []
 var _held: int = 0
 var _queued: bool = false
 var _dodge_direction: Vector2 = Vector2.ZERO
@@ -69,9 +73,9 @@ func is_invulnerable() -> bool:
 	return act == Act.DODGE and elapsed < dodge.invulnerable - EPSILON
 
 
-## Whether the entity may walk and jump. Attacks and dodges hold it.
+## Whether the entity may walk and jump. Attacks, dodges and some reactions hold it.
 func moves_freely() -> bool:
-	return act == Act.NONE and not is_defeated()
+	return act == Act.NONE and not is_defeated() and not elements.is_held()
 
 
 ## Speed on x and z during a dodge, and zero at any other time.
@@ -108,6 +112,13 @@ func step(command: EntityCommand, direction: Vector2, delta: float) -> void:
 	skill_cooldown = maxf(skill_cooldown - delta, 0.0)
 	if is_defeated():
 		return
+	var was_held: bool = elements.is_held()
+	for pulse: Dictionary in elements.step(delta):
+		lose_health(pulse["amount"], pulse["source"], pulse["cause"])
+	if is_defeated() or elements.is_held():
+		return
+	if was_held:
+		_entity.happened.emit(&"released", {})
 	if act != Act.NONE:
 		_continue(pressed, direction, delta)
 	if act == Act.NONE and can_start:
@@ -121,14 +132,28 @@ func interrupt() -> void:
 	combo_index = 0
 	_queued = false
 	_hit.clear()
+	_reacted.clear()
 
 
 ## Take a hit. Returns the damage, which is 0 if the fighter avoided it.
-func receive(attacker: CombatComponent, attack: AttackData) -> float:
+## [param reacted] has the fighters that have already reacted to the same attack. They take no more elements
+## from it, so reactions that spread always come to an end.
+func receive(attacker: CombatComponent, attack: AttackData, reacted: Array[StringName] = []) -> float:
 	if is_defeated() or is_invulnerable():
 		return 0.0
+	var caused: Array[ReactionData] = []
+	if attack.element and attack.element_strength > 0.0 and id() not in reacted:
+		caused = elements.apply(attack.element, attack.element_strength, arena.reactions)
+		_entity.happened.emit(&"element_applied", {"element": String(attack.element.name), "source": String(attacker.id())})
 	var amount: float = maxf(arena.formula.compute(attacker.stats, stats, attack), 0.0)
+	for reaction: ReactionData in caused:
+		amount *= reaction.multiplier
+		_entity.happened.emit(&"reacted", {"reaction": String(reaction.name), "source": String(attacker.id())})
 	lose_health(amount, attacker.id(), attack.name)
+	if not caused.is_empty():
+		reacted.append(id())
+	for reaction: ReactionData in caused:
+		_react(reaction, attacker, reacted)
 	return amount
 
 
@@ -140,6 +165,7 @@ func lose_health(amount: float, source: StringName, cause: StringName) -> void:
 	_entity.happened.emit(&"damaged", {"amount": amount, "health": health, "source": String(source), "cause": String(cause)})
 	if is_defeated():
 		interrupt()
+		elements.clear()
 		_entity.happened.emit(&"defeated", {"source": String(source)})
 
 
@@ -155,8 +181,12 @@ func export_state() -> Dictionary:
 	var hit: Array[String] = []
 	for target: StringName in _hit:
 		hit.append(String(target))
+	var reacted: Array[String] = []
+	for target: StringName in _reacted:
+		reacted.append(String(target))
 	return {"health": health, "act": act, "elapsed": elapsed, "combo": combo_index, "skill_cooldown": skill_cooldown,
-			"hit": hit, "held": _held, "queued": _queued, "dodge": [_dodge_direction.x, _dodge_direction.y]}
+			"hit": hit, "reacted": reacted, "held": _held, "queued": _queued, "dodge": [_dodge_direction.x, _dodge_direction.y],
+			"elements": elements.export_state()}
 
 
 func restore_state(state: Dictionary) -> void:
@@ -168,9 +198,13 @@ func restore_state(state: Dictionary) -> void:
 	_hit.clear()
 	for target: String in state["hit"]:
 		_hit.append(StringName(target))
+	_reacted.clear()
+	for target: String in state["reacted"]:
+		_reacted.append(StringName(target))
 	_held = int(state["held"])
 	_queued = state["queued"]
 	_dodge_direction = Vector2(state["dodge"][0], state["dodge"][1])
+	elements.restore_state(state["elements"])
 
 
 func _start(pressed: int, direction: Vector2) -> void:
@@ -225,6 +259,33 @@ func _continue(pressed: int, direction: Vector2, delta: float) -> void:
 			_report_attack()
 
 
+func _react(reaction: ReactionData, attacker: CombatComponent, reacted: Array[StringName]) -> void:
+	if not is_defeated():
+		if reaction.hold_time > 0.0:
+			elements.hold = maxf(elements.hold, reaction.hold_time)
+			interrupt()
+		if reaction.pulses > 0:
+			elements.add_pulses(reaction, attacker.id(), arena.formula.compute(attacker.stats, stats, _effect(reaction, reaction.pulse_damage)))
+	if reaction.area_radius <= 0.0:
+		return
+	var area: AttackData = _effect(reaction, reaction.area_damage)
+	area.element = reaction.area_element
+	area.element_strength = reaction.area_strength
+	var centre: Vector3 = body.global_position + Vector3.UP * stats.hurt_height / 2.0
+	for target: CombatComponent in arena.fighters():
+		var is_friend: bool = target == attacker or not attacker.stats.team.is_empty() and target.stats.team == attacker.stats.team
+		if not is_friend and CombatArena.touches(centre, centre, reaction.area_radius, target):
+			target.receive(attacker, area, reacted)
+
+
+## Lets reactions use the same formula as attacks.
+static func _effect(reaction: ReactionData, damage: float) -> AttackData:
+	var effect: AttackData = AttackData.new()
+	effect.name = reaction.name
+	effect.damage = damage
+	return effect
+
+
 func _begin(p_act: Act) -> void:
 	interrupt()
 	act = p_act
@@ -249,7 +310,7 @@ func _strike(attack: AttackData) -> void:
 			continue
 		# A target that dodges through the attack has avoided it for good.
 		_hit.append(target.id())
-		var amount: float = target.receive(self, attack)
+		var amount: float = target.receive(self, attack, _reacted)
 		if amount > 0.0:
 			_entity.happened.emit(&"hit", {"target": String(target.id()), "amount": amount, "attack": String(attack.name)})
 		if is_defeated():

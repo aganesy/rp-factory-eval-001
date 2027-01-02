@@ -1,0 +1,55 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://demo/elements_station.gd" id="1"]
+[ext_resource type="Script" path="res://demo/element_pad.gd" id="2"]
+[ext_resource type="PackedScene" path="res://demo/training_target.tscn" id="3"]
+[ext_resource type="Resource" path="res://demo/elements/reactions.tres" id="4"]
+[ext_resource type="Resource" path="res://demo/elements/ember.tres" id="5"]
+[ext_resource type="Resource" path="res://demo/elements/tide.tres" id="6"]
+[ext_resource type="Resource" path="res://demo/elements/frost.tres" id="7"]
+[ext_resource type="Resource" path="res://demo/elements/spark.tres" id="8"]
+[ext_resource type="Resource" path="res://demo/elements/gale.tres" id="9"]
+
+[node name="Elements" type="Node3D"]
+script = ExtResource("1")
+title = "Elements"
+description = "step on a pad to charge your attacks, then hit a target with two elements"
+reactions = ExtResource("4")
+
+[node name="Pads" type="Node3D" parent="."]
+
+[node name="Ember" type="Node3D" parent="Pads"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, 5)
+script = ExtResource("2")
+element = ExtResource("5")
+
+[node name="Tide" type="Node3D" parent="Pads"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 5)
+script = ExtResource("2")
+element = ExtResource("6")
+
+[node name="Frost" type="Node3D" parent="Pads"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
+script = ExtResource("2")
+element = ExtResource("7")
+
+[node name="Spark" type="Node3D" parent="Pads"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 5)
+script = ExtResource("2")
+element = ExtResource("8")
+
+[node name="Gale" type="Node3D" parent="Pads"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 5)
+script = ExtResource("2")
+element = ExtResource("9")
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Left" parent="Targets" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, -3)
+
+[node name="Middle" parent="Targets" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
+
+[node name="Right" parent="Targets" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, -3)
