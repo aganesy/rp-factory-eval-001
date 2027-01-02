@@ -220,6 +220,20 @@ func test_saved_camp_continues_in_the_same_way() -> void:
 		prey.body().free()
 
 
+## The guide tells developers to copy these folders into a new project.
+func test_sample_enemies_and_elements_need_only_their_folder_and_the_addon() -> void:
+	for folder: String in ["res://demo/enemies", "res://demo/elements"]:
+		var files: int = 0
+		for file: String in DirAccess.get_files_at(folder):
+			if file.get_extension() not in ["tscn", "tres"]:
+				continue
+			files += 1
+			for needed: String in ResourceLoader.get_dependencies(folder.path_join(file)):
+				var path: String = needed.get_slice("::", needed.get_slice_count("::") - 1)
+				check(path.begins_with(folder + "/") or path.begins_with("res://addons/openworld/"), "%s needs %s" % [file, path])
+		check(files > 1, folder)
+
+
 func test_arena_finds_the_closest_living_opponent() -> void:
 	var seeker: Fighter = character(&"seeker", &"monsters", Vector3.ZERO)
 	arena.add(seeker.combat)
