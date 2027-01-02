@@ -1,6 +1,8 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://addons/openworld/combat/attack_data.gd" id="1"]
+
+[ext_resource type="Resource" path="res://demo/elements/spark.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -11,3 +13,4 @@ recovery = 0.15
 damage = 1.6
 hit_radius = 1.5
 cooldown = 3.0
+element = ExtResource("2")

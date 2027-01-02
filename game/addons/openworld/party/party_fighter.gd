@@ -3,8 +3,8 @@ extends Fighter
 ## Up to four characters that take turns in one body. Use it in place of [Fighter] for the player.
 ##
 ## A switch changes who fights and nothing else: position, facing, motion, the way to move and the stamina
-## belong to the body. So a switch on a wall or in the air goes on there. It ends an attack at once,
-## and is refused during a dodge.
+## belong to the body, and so do elements on it. A switch on a wall or in the air goes on there. It ends an
+## attack at once, and is refused during a dodge and while a reaction holds the body.
 ##
 ## Events: [code]switched[/code] with [code]from[/code] and [code]to[/code], and
 ## [code]party_defeated[/code] when nobody is left. The health and cooldown of the others is kept here.
@@ -51,7 +51,7 @@ func skill_cooldown_of(place: int) -> float:
 func can_switch_to(place: int) -> bool:
 	return (place >= 0 and place < members.size() and place != active and health_of(place) > 0.0
 			and switch_cooldown <= CombatComponent.EPSILON and not combat.is_defeated()
-			and combat.act != CombatComponent.Act.DODGE)
+			and combat.act != CombatComponent.Act.DODGE and not combat.elements.is_held())
 
 
 ## Heals a character, also one that waits or is defeated. Call it in the tick, like every change of the state.

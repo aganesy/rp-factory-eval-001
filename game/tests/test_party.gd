@@ -96,6 +96,34 @@ func test_switch_is_refused_during_a_dodge() -> void:
 	equal(party.active, 1)
 
 
+func test_switch_does_not_break_a_hold() -> void:
+	party.combat.elements.hold = 0.5
+	await play(5, Vector2.ZERO, SWITCH_2)
+	equal(party.active, 0)
+	await play(30)
+	await play(1, Vector2.ZERO, SWITCH_2)
+	equal(party.active, 1)
+
+
+func test_press_during_the_cooldown_is_not_kept() -> void:
+	party.switch_cooldown = 0.2
+	await play(30, Vector2.ZERO, SWITCH_2)
+	equal(party.active, 0)
+
+
+func test_loaded_defeat_is_not_reported_again() -> void:
+	for i: int in 3:
+		party.combat.lose_health(INF, &"trap", &"trap")
+		await play(1)
+	var saved: Dictionary = party.export_state()
+	party.body().free()
+	events.clear()
+	party = spawn(&"hero")
+	party.restore_state(saved)
+	await play(3)
+	equal(events.size(), 0)
+
+
 func test_switch_in_the_air_and_on_a_wall_goes_on_there() -> void:
 	await play(1, FORWARD, JUMP)
 	await play(5, FORWARD)

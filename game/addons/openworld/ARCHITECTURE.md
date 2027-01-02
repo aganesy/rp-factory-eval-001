@@ -124,8 +124,8 @@ Use `PartyFighter` in place of `Fighter` and list up to four `PartyMember`
 resources. They take turns in one body:
 
 - A switch changes only who fights. Position, motion, the way to move and the
-  stamina stay, so a switch on a wall or in the air goes on there. It ends an
-  attack at once and is refused during a dodge.
+  stamina stay, and so do elements. A switch on a wall or in the air goes on
+  there. It ends an attack at once and is refused during a dodge or a hold.
 - Each character keeps its health and cooldown, which runs on while it waits.
   Change the health of others with `heal`, and read it with `health_of`.
 - A defeated character is replaced at once by the next living one. `happened`

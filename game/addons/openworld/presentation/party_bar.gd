@@ -25,10 +25,10 @@ func _process(_delta: float) -> void:
 		_bars[place].max_value = member.stats.max_health
 		_bars[place].value = party.health_of(place)
 		var strength: float = 1.0 if place == party.active else 0.65
-		modulate_row(place, Color(0.8, 0.35, 0.3, 0.6) if party.health_of(place) <= 0.0 else Color(1, 1, 1, strength))
+		_tint(place, Color(0.8, 0.35, 0.3, 0.6) if party.health_of(place) <= 0.0 else Color(1, 1, 1, strength))
 
 
-func modulate_row(place: int, colour: Color) -> void:
+func _tint(place: int, colour: Color) -> void:
 	_labels[place].modulate = colour
 	_bars[place].modulate = colour
 
@@ -40,6 +40,7 @@ func _build() -> void:
 	_bars.clear()
 	for member: PartyMember in party.members:
 		var label: Label = Label.new()
+		label.add_theme_font_size_override(&"font_size", 22)
 		label.add_theme_constant_override(&"outline_size", 6)
 		label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.8))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

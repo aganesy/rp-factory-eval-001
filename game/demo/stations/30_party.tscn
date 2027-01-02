@@ -8,7 +8,7 @@
 [node name="Party" type="Node3D"]
 script = ExtResource("1")
 title = "Party"
-description = "switch between four characters, lose them on the red thorns and heal them on the blue spring"
+description = "switch between four characters, whose skills have different elements. Red thorns hurt, the blue spring heals"
 controls = PackedStringArray("1 - 4 / D-pad: switch the character")
 
 [node name="Hud" type="CanvasLayer" parent="."]
