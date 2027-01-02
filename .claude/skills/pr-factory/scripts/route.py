@@ -30,24 +30,22 @@ def safe(root, relative):
 
 
 def changes_for(root):
-    changes = {}
-    for doc in ("AGENTS.md", "CLAUDE.md"):
-        path = safe(root, doc)
-        existing = path.read_bytes() if path.exists() else b""
-        newline = b"\r\n" if b"\r\n" in existing else b"\n"
-        block = (f"{MARK}\n## PR-Factory\n\n"
-                 "For new development requests in this repository, use the installed "
-                 "pr-factory skill in request mode. Clarify the scope, then create small "
-                 "GitHub draft PRs for authorized changes. Do not start workers during intake. "
-                 "Assigned workers follow the installed worker guide instead. Questions "
-                 "and read-only tasks never authorize publishing.\n"
-                 f"{END}\n").encode().replace(b"\n", newline)
-        if MARK.encode() in existing or END.encode() in existing:
-            if block in existing and existing.count(MARK.encode()) == existing.count(END.encode()) == 1:
-                continue
-            raise ValueError(f"inspect modified or duplicate PR-Factory instructions in {doc}")
-        changes[path] = existing + (newline * 2 if existing else b"") + block
-    return changes
+    doc = "CLAUDE.md"
+    path = safe(root, doc)
+    existing = path.read_bytes() if path.exists() else b""
+    newline = b"\r\n" if b"\r\n" in existing else b"\n"
+    block = (f"{MARK}\n## PR-Factory\n\n"
+             "For new development requests in this repository, use the installed "
+             "pr-factory skill in request mode. Clarify the scope, then create small "
+             "GitHub draft PRs for authorized changes. Do not start workers during intake. "
+             "Assigned workers follow the installed worker guide instead. Questions "
+             "and read-only tasks never authorize publishing.\n"
+             f"{END}\n").encode().replace(b"\n", newline)
+    if MARK.encode() in existing or END.encode() in existing:
+        if block in existing and existing.count(MARK.encode()) == existing.count(END.encode()) == 1:
+            return {}
+        raise ValueError(f"inspect modified or duplicate PR-Factory instructions in {doc}")
+    return {path: existing + (newline * 2 if existing else b"") + block}
 
 
 def apply(root, changes, dry_run):
@@ -62,7 +60,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="list proposed paths (default)")
-    mode.add_argument("--apply", action="store_true", help="append the routing block to both project guides")
+    mode.add_argument("--apply", action="store_true", help="append the routing block to CLAUDE.md")
     a = cli.parse_args()
     try:
         base = repository(Path.cwd())
