@@ -57,6 +57,10 @@ A test fails on a failed check, on any engine or script error, without any
 check, and after 60 seconds. If the error is the expected result, call
 `expect_error("part of its text")` after it.
 
+`tests/test_replay.gd` plays each station at random, loads the last save and plays
+the same again. If it fails after you have added a station, `_export_state` or
+`_restore_state` leaves something out.
+
 ## Build
 
 The workflow `.github/workflows/game-build.yml` exports the default branch
