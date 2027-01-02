@@ -45,7 +45,9 @@ func _can_start(motor: CharacterMotor, command: EntityCommand) -> bool:
 		return false
 	if _let_go and not motor.grounded and (motor.state == _name() or motor.time_in_state < settings.let_go_time):
 		return false
-	return not _wall_ahead(motor, command).is_empty()
+	var wall: Dictionary = _wall_ahead(motor, command)
+	# Beside the edge of a wall a slanted look still meets it, but there is nothing to hold on to.
+	return not wall.is_empty() and not _wall(motor, Vector3.ZERO, -_flat(wall["normal"])).is_empty()
 
 
 func _enter(motor: CharacterMotor, _previous: StringName) -> void:
