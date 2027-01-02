@@ -10,6 +10,7 @@ and saves. Networking itself is not part of the framework.
 | `presentation/` | Cameras, visuals, audio and UI. |
 | `movement/` | Walking, jumping, climbing, gliding, stamina and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
+| `enemies/` | Decisions of enemies, and places where they appear. |
 | `party/` | Characters that take turns in one body. |
 | `streaming/` | Loads and unloads the parts of a large world. |
 | `elements/` | Elements on a target and their reactions. |
@@ -122,6 +123,32 @@ All fighters that can hit each other belong to one `CombatArena`:
   `CombatComponent` directly. See `demo/training_target.gd`.
 
 The station `demo/stations/20_combat.tscn` shows it in the main scene.
+
+## Add enemies
+
+An enemy is a body with a `Fighter` and an `EnemyBrain` next to each other, such
+as `demo/enemies/brute.tscn`. The brain looks for the closest fighter of another
+team and sends commands like a player. `EnemySettings` holds its behavior, and
+the `startup` of its attacks is the warning. `AttackArea` makes that visible.
+
+To place one, add a `SpawnPoint` with a unique `id` below a `Node3D`. Then one
+call registers everything below a node and connects the brains:
+
+    EnemyBrain.join(world, arena, camp)
+    streamer.chunk_loaded.connect(
+            func(_key: Vector2i, chunk: Node3D) -> void: EnemyBrain.join(world, arena, chunk))
+
+- The enemy is never freed. For its return the spawn point resets it, so saves
+  and streaming need nothing special. The time to its return stands still while
+  its chunk is away.
+- For a ranged attack set `hit_length`, `attack_distance` and
+  `retreat_distance`. The enemy shoots only with a clear view, but walls do not
+  stop an attack that has begun.
+- It walks straight and goes around what blocks it. If it cannot reach its
+  target it gives up, and if it cannot walk home it is put there. A maze needs
+  real path finding, for example in another `CommandSource`.
+
+The station `demo/stations/60_enemies.tscn` has a melee and a ranged enemy.
 
 ## Play a party
 

@@ -12,7 +12,7 @@ const CONTROLS: PackedStringArray = [
 const LOWEST: float = -20.0
 const LARGEST_FONT: int = 20
 const SMALLEST_FONT: int = 12
-## Ticks that a defeated party lies there before the next try.
+## Ticks that a defeated hero lies there before the next try.
 const REST: int = 150
 
 var stations: Array[DemoStation] = []
@@ -118,7 +118,7 @@ func _fit_help() -> void:
 		help.add_theme_font_size_override(&"font_size", font_size)
 
 
-## Brings back a hero that has left the area, or a defeated party. Runs within the tick, like all changes of the
+## Brings back a hero that has left the area or was defeated. Runs within the tick, like all changes of the
 ## game state.
 func _on_ticked(_tick: int) -> void:
 	var combat: CombatComponent = motor().combat
@@ -134,7 +134,7 @@ func _on_ticked(_tick: int) -> void:
 
 func _heal_all() -> void:
 	var party: PartyFighter = motor() as PartyFighter
-	if party == null or party.members.is_empty():
+	if party == null:
 		motor().combat.heal(motor().combat.stats.max_health)
 		return
 	for place: int in party.members.size():

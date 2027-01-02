@@ -98,19 +98,20 @@ func test_hero_returns_after_a_fall_from_the_world() -> void:
 	near(hero.global_position.y, 0.0, 0.02)
 
 
-func test_defeated_party_tries_again_from_the_start() -> void:
-	var party: PartyFighter = hero.get_node("Motor") as PartyFighter
+func test_defeated_hero_tries_again_from_the_start() -> void:
+	var fighter: PartyFighter = hero.get_node("Motor") as PartyFighter
 	var start: Vector3 = hero.global_position
 	hero.global_position += Vector3(6, 0, 0)
-	for member: PartyMember in party.members:
-		check(hero.global_position.distance_to(start) > 1.0, "returned while somebody could still fight")
-		party.combat.lose_health(INF, &"test", &"test")
+	for place: int in fighter.members.size():
+		equal(fighter.active, place, "the next one enters")
+		fighter.combat.lose_health(INF, &"test", &"test")
 		await ticks(2)
+	check(hero.global_position.distance_to(start) > 5.0, "one defeat is not the end")
 	await ticks(60)
-	check(party.combat.is_defeated(), "the defeat must be visible for a moment")
+	check(fighter.combat.is_defeated(), "the defeat must be visible for a moment")
 	await ticks(120)
-	for place: int in party.members.size():
-		equal(party.health_of(place), party.members[place].stats.max_health, "health of %d" % place)
+	for place: int in fighter.members.size():
+		equal(fighter.health_of(place), fighter.members[place].stats.max_health, fighter.members[place].title)
 	check(hero.global_position.distance_to(start) < 0.05, "hero at %s" % hero.global_position)
 	Input.action_press(&"move_forward")
 	await ticks(30)
