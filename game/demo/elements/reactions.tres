@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="ReactionTable" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/elements/reaction_table.gd" id="1"]
+[ext_resource type="Script" path="res://addons/openworld/elements/reaction_data.gd" id="2"]
+[ext_resource type="Resource" path="res://demo/elements/ember.tres" id="4"]
+[ext_resource type="Resource" path="res://demo/elements/tide.tres" id="5"]
+[ext_resource type="Resource" path="res://demo/elements/frost.tres" id="6"]
+[ext_resource type="Resource" path="res://demo/elements/spark.tres" id="7"]
+[ext_resource type="Resource" path="res://demo/elements/gale.tres" id="8"]
+
+[sub_resource type="Resource" id="steamburst"]
+script = ExtResource("2")
+name = &"steamburst"
+present = ExtResource("4")
+arriving = ExtResource("5")
+multiplier = 1.6
+
+[sub_resource type="Resource" id="ice_lock"]
+script = ExtResource("2")
+name = &"ice_lock"
+present = ExtResource("5")
+arriving = ExtResource("6")
+hold_time = 2.0
+
+[sub_resource type="Resource" id="flashover"]
+script = ExtResource("2")
+name = &"flashover"
+present = ExtResource("4")
+arriving = ExtResource("7")
+area_radius = 4.0
+area_damage = 0.8
+
+[sub_resource type="Resource" id="live_current"]
+script = ExtResource("2")
+name = &"live_current"
+present = ExtResource("5")
+arriving = ExtResource("7")
+pulse_damage = 0.25
+pulse_interval = 0.5
+pulses = 6
+
+[sub_resource type="Resource" id="wildfire"]
+script = ExtResource("2")
+name = &"wildfire"
+present = ExtResource("4")
+arriving = ExtResource("8")
+either_order = false
+area_radius = 5.0
+area_damage = 0.3
+area_element = ExtResource("4")
+
+[resource]
+script = ExtResource("1")
+reactions = Array[ExtResource("2")]([SubResource("steamburst"), SubResource("ice_lock"), SubResource("flashover"), SubResource("live_current"), SubResource("wildfire")])
