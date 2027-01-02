@@ -10,12 +10,15 @@ const CONTROLS: PackedStringArray = [
 ]
 ## The hero returns to the start from below this height.
 const LOWEST: float = -20.0
+## A defeated hero gets up at the start after this many seconds.
+const DEFEAT_TIME: float = 3.0
 
 var stations: Array[DemoStation] = []
 ## Everything that can be hit in this scene. Stations reach it through the hero.
 var arena: CombatArena = CombatArena.new()
 
 var _start: Vector3
+var _defeated_ticks: int = 0
 
 @onready var world: SimWorld = $World
 @onready var hero: CharacterBody3D = $Hero
@@ -100,9 +103,13 @@ func _write_help() -> void:
 	help.text = "\n".join(lines)
 
 
-## Brings back a hero that has left the area. Runs within the tick, like all changes of the game state.
+## Brings back a hero that has left the area or was defeated. Runs within the tick, like all changes of the game state.
 func _on_ticked(_tick: int) -> void:
-	if hero.global_position.y < LOWEST:
+	_defeated_ticks = _defeated_ticks + 1 if motor().combat.is_defeated() else 0
+	var gets_up: bool = _defeated_ticks >= DEFEAT_TIME * Engine.physics_ticks_per_second
+	if gets_up:
+		motor().combat.heal(motor().combat.stats.max_health)
+	if gets_up or hero.global_position.y < LOWEST:
 		hero.global_position = _start
 		hero.reset_physics_interpolation()
 		motor().velocity = Vector3.ZERO

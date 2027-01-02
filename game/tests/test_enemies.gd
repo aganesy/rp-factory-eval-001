@@ -1,0 +1,270 @@
+extends GameTestCase
+## Enemies with real bodies, walls, steps and fights.
+
+const TICK: float = 1.0 / 60.0
+const MAIN: PackedScene = preload("res://demo/main.tscn")
+const ATTACK: int = EntityCommand.Action.ATTACK
+
+var world: SimWorld
+var arena: CombatArena = CombatArena.new()
+var prey: Fighter
+var events: Array[String] = []
+
+
+func before_each() -> void:
+	block(Vector3(0, -0.5, 0), Vector3(160, 1, 160))
+	world = add(SimWorld.new()) as SimWorld
+	world.automatic = false
+	prey = character(&"prey", &"party", Vector3(0, 0, -10))
+	world.register(prey)
+	arena.add(prey.combat)
+
+
+func test_it_walks_up_to_its_target_and_hits_it_after_a_warning() -> void:
+	var enemy: Fighter = spawn()
+	var warned: float = 0.0
+	while prey.combat.health == prey.stats.max_health and warned < 10.0:
+		await play(TICK)
+		warned = warned + TICK if enemy.combat.is_warning() else warned
+		if world.tick > 600:
+			break
+	check(prey.combat.health < prey.stats.max_health, "no hit")
+	near(warned, enemy.combo[0].startup, 0.05, "warning")
+	check("chase" in events)
+
+
+func test_target_that_steps_aside_during_the_warning_is_not_hit() -> void:
+	var enemy: Fighter = spawn()
+	while not enemy.combat.is_warning() and world.tick < 600:
+		await play(TICK)
+	check(enemy.combat.is_warning())
+	await play(0.4)
+	# Still close enough, if the enemy would follow.
+	prey.body().global_position = enemy.body().global_position + Vector3(1.5, 0, 0)
+	await play(0.5)
+	equal(prey.combat.health, prey.stats.max_health)
+
+
+func test_ranged_enemy_shoots_from_afar_and_steps_back() -> void:
+	prey.body().global_position = Vector3(0, 0, -2.5)
+	var enemy: Fighter = spawn("slinger")
+	await play(6.0)
+	check(prey.combat.health < prey.stats.max_health, "no hit")
+	check(distance(enemy) > 3.8, "it is only %.1f m away" % distance(enemy))
+
+
+func test_it_does_not_see_through_a_wall_but_past_other_characters() -> void:
+	spawn()
+	arena.add(character(&"bystander", &"monsters", Vector3(0, 0, -4)).combat)
+	var wall: Node3D = block(Vector3(0, 1.5, -7), Vector3(10, 3, 1))
+	await play(1.0)
+	check("chase" not in events, "it saw through the wall")
+	wall.free()
+	await play(0.2)
+	check("chase" in events, "another character hid the target")
+
+
+func test_it_gets_around_a_low_wall() -> void:
+	var enemy: Fighter = spawn()
+	block(Vector3(0, 0.5, -5), Vector3(6, 1, 1))
+	await play(14.0)
+	check(prey.combat.health < prey.stats.max_health, "it is at %s" % enemy.body().global_position)
+
+
+func test_it_climbs_steps() -> void:
+	var enemy: Fighter = spawn()
+	for i: int in 4:
+		block(Vector3(0, 0.15 + 0.3 * i, -8 - 0.5 * i), Vector3(10, 0.3, 8))
+	prey.body().global_position = Vector3(0, 1.2, -9)
+	await play(4.0)
+	check(distance(enemy) < 2.0, "it is at %s" % enemy.body().global_position)
+
+
+func test_it_comes_home_even_if_the_way_is_blocked() -> void:
+	var enemy: Fighter = spawn()
+	await play(2.0)
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		block(side * 2 + Vector3.UP * 1.5, Vector3(4 * absf(side.z) + 0.5, 3, 4 * absf(side.x) + 0.5))
+	prey.combat.lose_health(10000.0, &"", &"")
+	await play(26.0)
+	check("returned" in events, str(events))
+	check(enemy.body().global_position.length() < 2.0, "it is at %s" % enemy.body().global_position)
+
+
+func test_it_returns_after_a_fall_off_the_world() -> void:
+	var enemy: Fighter = spawn()
+	prey.combat.lose_health(10000.0, &"", &"")
+	enemy.body().global_position = Vector3(100, 0, 0)
+	await play(3.0)
+	check("returned" in events, str(events))
+	near(enemy.body().global_position.y, 0.0, 0.1)
+
+
+func test_hit_from_behind_is_answered_and_does_not_hurt_its_team() -> void:
+	prey.body().global_position = Vector3(0, 0, 8)
+	var friend: Fighter = character(&"friend", &"monsters", Vector3(0, 0, 1.5))
+	arena.add(friend.combat)
+	var enemy: Fighter = spawn()
+	await play(0.5)
+	check("chase" not in events)
+	enemy.combat.lose_health(10.0, &"prey", &"arrow")
+	await play(0.1)
+	check("chase" in events, "it takes no notice")
+	await play(8.0)
+	check(prey.combat.health < prey.stats.max_health, "no hit")
+	equal(friend.combat.health, friend.stats.max_health)
+
+
+func test_defeated_enemy_disappears_and_returns_as_new() -> void:
+	var enemy: Fighter = spawn("brute", 5.0)
+	await play(2.0)
+	enemy.combat.lose_health(10000.0, &"prey", &"")
+	await play(0.5)
+	equal([enemy.body().visible, enemy.body().collision_layer], [true, 0])
+	await play(1.0)
+	check(not enemy.body().visible)
+	prey.combat.lose_health(10000.0, &"", &"")
+	await play(3.3)
+	check(enemy.combat.is_defeated(), "too early")
+	await play(0.3)
+	equal([enemy.combat.health, enemy.body().visible, enemy.body().collision_layer], [enemy.stats.max_health, true, 1])
+	near(enemy.body().global_position.length(), 0.0, 0.1)
+	equal(events.count("spawned"), 1)
+	check("return" not in events, "it went on without life")
+	enemy.combat.lose_health(10000.0, &"prey", &"")
+	await play(4.0)
+	check(enemy.combat.is_defeated(), "the second return is too early")
+
+
+func test_enemy_looks_in_the_direction_of_its_place() -> void:
+	var enemy: Fighter = spawn("brute", 5.0, PI / 2)
+	await play(0.1)
+	near(enemy.body().rotation.y, PI / 2)
+	enemy.combat.lose_health(10000.0, &"", &"")
+	await play(5.2)
+	near(enemy.body().rotation.y, PI / 2)
+
+
+func test_enemy_without_a_respawn_time_stays_away() -> void:
+	var enemy: Fighter = spawn("brute", 0.0)
+	enemy.combat.lose_health(10000.0, &"prey", &"")
+	await play(8.0)
+	check(enemy.combat.is_defeated())
+
+
+func test_saved_camp_continues_in_the_same_way() -> void:
+	for moment: float in [3.0, 4.5]:
+		world.free()
+		await before_each()
+		events.clear()
+		var enemy: Fighter = spawn("brute", 2.0)
+		block(Vector3(0, 0.5, -5), Vector3(4, 1, 1))
+		await play(3.5 if moment > 4.0 else moment)
+		if moment > 4.0:
+			enemy.combat.lose_health(10000.0, &"prey", &"")
+			await play(1.0)
+		var brain: EnemyBrain = world.find_entity(&"camp/Brain") as EnemyBrain
+		var command: Dictionary = brain.command.to_data()
+		var saved: String = JSON.stringify(world.export_state(), "", true, true)
+		await play(5.0)
+		var end: Vector3 = enemy.body().global_position
+		var health: float = prey.combat.health
+		world.restore_state(JSON.parse_string(saved))
+		equal(brain.command.to_data(), command)
+		await play(5.0)
+		check(enemy.body().global_position.distance_to(end) < 0.05, "%s instead of %s" % [enemy.body().global_position, end])
+		equal(prey.combat.health, health)
+		world.unregister(&"prey")
+		prey.body().free()
+
+
+func test_arena_finds_the_closest_living_opponent() -> void:
+	var seeker: Fighter = character(&"seeker", &"monsters", Vector3.ZERO)
+	arena.add(seeker.combat)
+	for data: Array in [[&"b", &"party", 3.0], [&"a", &"party", -3.0], [&"ally", &"monsters", 1.0], [&"dead", &"party", 2.0]]:
+		var made: Fighter = character(data[0], data[1], Vector3(data[2], 0, 0))
+		arena.add(made.combat)
+		if data[0] == &"dead":
+			made.combat.lose_health(10000.0, &"", &"")
+	equal(arena.closest_opponent(seeker.combat, 5.0).id(), &"a")
+	equal(arena.closest_opponent(seeker.combat, 2.9), null)
+	arena.find(&"a").body.free()
+	equal(arena.closest_opponent(seeker.combat, 5.0).id(), &"b")
+
+
+func test_arena_and_fighters_are_freed_together() -> void:
+	var made: Fighter = character(&"alone", &"", Vector3.ZERO)
+	var other: CombatArena = CombatArena.new()
+	other.add(made.combat)
+	var fighter: WeakRef = weakref(made.combat)
+	var place: WeakRef = weakref(other)
+	other = null
+	made.body().free()
+	equal([fighter.get_ref(), place.get_ref()], [null, null])
+
+
+func test_player_can_defeat_the_camp_and_gets_up_after_a_defeat() -> void:
+	var main: Node = add(MAIN.instantiate())
+	var hero: Fighter = main.call("motor")
+	var station: DemoStation = null
+	for each: DemoStation in main.get("stations"):
+		station = each if each.title == "Enemies" else station
+	await ticks(5)
+	hero.body().global_position = station.global_position + Vector3(-5, 0, 1)
+	await ticks(60 * 8)
+	check(hero.combat.health < hero.stats.max_health, "the enemies do nothing")
+	hero.combat.lose_health(10000.0, &"", &"")
+	await ticks(60 * 3 + 5)
+	equal(hero.combat.health, hero.stats.max_health)
+	check(hero.body().global_position.distance_to(station.global_position) > 10.0, "it is still in the camp")
+
+
+func spawn(kind: String = "brute", respawn_time: float = 5.0, yaw: float = 0.0) -> Fighter:
+	var place: Node3D = Node3D.new()
+	place.rotation.y = yaw
+	var point: SpawnPoint = SpawnPoint.new()
+	point.id = &"camp"
+	point.enemy = load("res://demo/enemies/%s.tscn" % kind)
+	point.respawn_time = respawn_time
+	place.add_child(point)
+	add(place)
+	EnemyBrain.join(world, arena, place)
+	for entity: SimEntity in [point, point.body.get_node("Brain")]:
+		entity.happened.connect(func(event: StringName, data: Dictionary) -> void: events.append(data.get("state", String(event))))
+	return point.fighter
+
+
+func play(seconds: float) -> void:
+	for i: int in maxi(roundi(seconds / TICK), 1):
+		await tree.physics_frame
+		world.advance(TICK)
+
+
+func distance(enemy: Fighter) -> float:
+	return enemy.body().global_position.distance_to(prey.body().global_position)
+
+
+func block(at: Vector3, size: Vector3) -> Node3D:
+	var made: DemoBlock = DemoBlock.new()
+	made.size = size
+	made.position = at
+	return add(made) as Node3D
+
+
+func character(id: StringName, team: StringName, at: Vector3) -> Fighter:
+	var body: CharacterBody3D = CharacterBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var cylinder: CylinderShape3D = CylinderShape3D.new()
+	cylinder.radius = 0.35
+	cylinder.height = 1.8
+	shape.shape = cylinder
+	shape.position.y = 0.9
+	body.add_child(shape)
+	var fighter: Fighter = Fighter.new()
+	fighter.id = id
+	fighter.stats = CombatStats.new()
+	fighter.stats.team = team
+	body.add_child(fighter)
+	body.position = at
+	add(body)
+	return fighter

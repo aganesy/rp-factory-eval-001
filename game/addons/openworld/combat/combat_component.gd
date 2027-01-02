@@ -60,6 +60,11 @@ func is_defeated() -> bool:
 	return health <= 0.0
 
 
+## Whether the other one is in the same team.
+func is_ally(other: CombatComponent) -> bool:
+	return not stats.team.is_empty() and other.stats.team == stats.team
+
+
 func is_invulnerable() -> bool:
 	return act == Act.DODGE and elapsed < dodge.invulnerable - EPSILON
 
@@ -234,12 +239,13 @@ func _strike(attack: AttackData) -> void:
 	if arena == null:
 		return
 	var centre: Vector3 = body.global_transform * attack.hit_offset
+	var end: Vector3 = body.global_transform * (attack.hit_offset + Vector3.FORWARD * attack.hit_length)
 	for target: CombatComponent in arena.fighters():
 		if target == self or target.id() in _hit:
 			continue
-		if not attack.hits_own_team and not stats.team.is_empty() and target.stats.team == stats.team:
+		if not attack.hits_own_team and is_ally(target):
 			continue
-		if not CombatArena.touches(centre, attack.hit_radius, target):
+		if not CombatArena.touches(centre, end, attack.hit_radius, target):
 			continue
 		# A target that dodges through the attack has avoided it for good.
 		_hit.append(target.id())
