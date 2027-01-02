@@ -78,7 +78,7 @@ func test_rest_threshold_above_the_maximum_can_be_reached() -> void:
 
 func test_state_survives_as_plain_data() -> void:
 	stamina.drain(60.0)
-	advance(1.0)
+	advance(stamina.recovery_delay / 2.0)
 	var state: Dictionary = JSON.parse_string(JSON.stringify(stamina.export_state()))
 	var copy: Stamina = stamina.duplicate()
 	add(copy)
@@ -86,7 +86,7 @@ func test_state_survives_as_plain_data() -> void:
 	for i: int in 200:
 		stamina.advance(TICK)
 		copy.advance(TICK)
-	near(copy.value, stamina.value, 0.0001)
+		near(copy.value, stamina.value, 0.0001, "tick %d" % i)
 	equal(copy.is_exhausted, stamina.is_exhausted)
 
 
