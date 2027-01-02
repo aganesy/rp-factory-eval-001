@@ -43,6 +43,8 @@ runs() {
 }
 runs "$scratch/linux/openworld/openworld.x86_64"
 runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck"
+# The map names its chunks by path, so only a start shows that they are in the files.
+runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck" res://demo/adventure/adventure.tscn
 
 # The help on screen lists the controls and features of this build, so the notes show the same text.
 "$godot" --headless --path "$game" --script res://tools/write_help.gd -- "$scratch/help" > "$scratch/start.log" 2>&1 || true
