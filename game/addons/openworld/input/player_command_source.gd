@@ -48,7 +48,8 @@ func _init() -> void:
 func sample(_entity: SimEntity, _tick: int) -> EntityCommand:
 	var actions: int = 0
 	for action: StringName in ACTIONS:
-		if Input.is_action_pressed(action):
+		# A tap can begin and end between two ticks. Then only the second call sees it.
+		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
 			actions |= ACTIONS[action]
 	return EntityCommand.create(
 			Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"), actions, look)

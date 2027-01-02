@@ -192,6 +192,22 @@ func test_player_source_reads_the_actions() -> void:
 	equal(command.actions, EntityCommand.Action.JUMP | EntityCommand.Action.ATTACK)
 
 
+func test_player_source_keeps_a_tap_shorter_than_a_tick() -> void:
+	var source: PlayerCommandSource = PlayerCommandSource.new()
+	await ticks(2)
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.physical_keycode = KEY_SPACE
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	var jumps: int = 0
+	for i: int in 3:
+		jumps += int(source.sample(null, i).holds(EntityCommand.Action.JUMP))
+		await ticks(1)
+	equal(jumps, 1, "ticks with the tap")
+
+
 func test_every_action_has_a_desktop_and_a_gamepad_binding() -> void:
 	PlayerCommandSource.add_missing_actions()
 	PlayerCommandSource.add_missing_actions()
