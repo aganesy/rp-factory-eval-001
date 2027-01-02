@@ -18,6 +18,8 @@ FILES = ["openworld-linux.tar.gz", "openworld-macos.zip", "openworld-windows.zip
 ENGINE = '''if [[ "$*" == *--export-release* ]]; then
   [[ "${@: -2:1}" != "$BROKEN" ]] || exit "$EXPORT_CODE"
   printf '#!/bin/bash\\n%s\\n' "$GAME" > "${@: -1}"; chmod +x "${@: -1}"
+elif [[ "$*" == *check_pack.gd* ]]; then
+  exit "$CHUNKS_CODE"
 elif [[ "$*" == *--main-pack* ]]; then
   eval "$CHECKED"
 elif [[ "$*" == *write_help.gd* ]]; then
@@ -94,7 +96,7 @@ class Export(Case):
             subprocess.run(["git", *args], cwd=self.folder, check=True)
 
     def export(self, folder="out", **env):
-        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", HELP="Jump with Space.\n", AFTER_HELP="", CHECKED="exec sleep 9", GAME_START_SECONDS="0.2")
+        defaults = dict(CHECK_CODE="0", BROKEN="", EXPORT_CODE="0", GAME="exec sleep 9", HELP="Jump with Space.\n", AFTER_HELP="", CHECKED="exec sleep 9", CHUNKS_CODE="0", GAME_START_SECONDS="0.2")
         return self.bash("game/tools/export.sh", folder, **{**defaults, **env})
 
     def test_working_game_is_packed_with_notes(self):
@@ -113,7 +115,7 @@ class Export(Case):
                           ("export writes nothing", dict(BROKEN="macOS")),
                           ("game ends", dict(GAME="exit 0")), ("game crashes", dict(GAME="exit 139")),
                           ("game reports an error", dict(GAME="echo 'ERROR: No scene'; exec sleep 9")),
-                          ("help is missing", dict(HELP="")),
+                          ("help is missing", dict(HELP="")), ("chunk is missing", dict(CHUNKS_CODE="1")),
                           # A release build does not show this one.
                           ("script error", dict(CHECKED="echo 'SCRIPT ERROR: Out of bounds'; exec sleep 9")),
                           ("map reports an error",

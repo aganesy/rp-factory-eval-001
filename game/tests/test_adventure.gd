@@ -106,6 +106,17 @@ func test_last_chest_completes_the_game() -> void:
 	equal(events, [&"progressed", &"completed"] as Array[StringName])
 
 
+func test_each_message_stays_for_three_seconds() -> void:
+	var message: Label = game.get_node("Hud/Message") as Label
+	game.show_message("First")
+	await ticks(150)
+	game.show_message("Second")
+	await ticks(170)
+	equal([message.text, message.modulate.a], ["Second", 1.0])
+	await ticks(80)
+	near(message.modulate.a, 0.0)
+
+
 func test_every_chunk_loads_and_its_entities_are_unique() -> void:
 	var ids: Dictionary[StringName, bool] = {}
 	check(game.streamer.manifest.chunks.size() >= 16)
@@ -138,6 +149,32 @@ func test_pause_menu_stops_the_game_and_saves() -> void:
 	check(not tree.paused, "the next scene stands still")
 
 
+func test_gamepad_uses_the_menu_without_an_effect_on_the_hero() -> void:
+	game.world.set_source(game.party.id, game.controls)
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	var states: Array[StringName] = []
+	var acts: Array[int] = []
+	game.world.ticked.connect(func(_tick: int) -> void:
+		states.append(game.party.state)
+		acts.append(game.controls.sample(game.party, 0).actions))
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		for held: int in [0, 1, 5]:
+			await pad(JOY_BUTTON_START, 1)
+			check(menu.visible, "the menu did not open")
+			await pad(button, held)
+			check(not menu.visible, "button %d held for %d ticks" % [button, held])
+			await ticks(10)
+	await pad(JOY_BUTTON_START, 1)
+	await pad(JOY_BUTTON_DPAD_DOWN, 1)
+	await pad(JOY_BUTTON_A, 1)
+	check(menu.visible and game.has_save(), "the second entry saves")
+	await pad(JOY_BUTTON_B, 1)
+	check(&"air" not in states, "the hero jumped")
+	equal(acts.max(), 0, "the hero used the button")
+	await pad(JOY_BUTTON_A, 3)
+	check(&"air" in states, "the next press does nothing")
+
+
 func test_start_again_forgets_the_progress() -> void:
 	var written: Array[String] = []
 	game.saves.saved.connect(func(slot: String) -> void: written.append(slot))
@@ -149,6 +186,29 @@ func test_start_again_forgets_the_progress() -> void:
 	await ticks(3)
 	check(tree.current_scene is DemoAdventure)
 	equal((tree.current_scene as DemoAdventure).goal.opened, [] as Array[String])
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_button_that_starts_again_does_not_make_the_next_hero_jump() -> void:
+	var press: InputEventJoypadButton = InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	# The menu leads to the same map or to the main scene.
+	for scene: String in ["res://demo/adventure/adventure.tscn", DemoAdventure.MAIN]:
+		Input.parse_input_event(press)
+		if is_instance_valid(game):
+			game.start_again()
+			game.free()
+		else:
+			tree.change_scene_to_file(scene)
+		await ticks(10)
+		equal(tree.current_scene.scene_file_path, scene)
+		equal((tree.current_scene.get_node("Hero/Motor") as Fighter).state, &"ground", scene)
+		var release: InputEventJoypadButton = press.duplicate()
+		release.pressed = false
+		Input.parse_input_event(release)
+		await ticks(2)
 	tree.unload_current_scene()
 	await ticks(2)
 
@@ -279,6 +339,18 @@ func press(action: int) -> void:
 	bot.actions = action
 	await ticks(2)
 	bot.actions = 0
+	await ticks(2)
+
+
+## Presses a real gamepad button for some ticks. With 0 it is released in the same tick.
+func pad(button: JoyButton, held: int) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		if pressed and held > 0:
+			await ticks(held)
 	await ticks(2)
 
 

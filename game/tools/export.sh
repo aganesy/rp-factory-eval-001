@@ -43,8 +43,14 @@ runs() {
 }
 runs "$scratch/linux/openworld/openworld.x86_64"
 runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck"
-# The map names its chunks by path, so only a start shows that they are in the files.
 runs "$godot" --main-pack "$scratch/linux/openworld/openworld.pck" res://demo/adventure/adventure.tscn
+# The map names its chunks by path and loads only those around the hero, so look for the others as well.
+if ! timeout 120 "$godot" --main-pack "$scratch/linux/openworld/openworld.pck" --headless \
+    --script "$game/tools/check_pack.gd" > "$scratch/start.log" 2>&1; then
+  cat "$scratch/start.log" >&2
+  echo "The exported game has no complete map." >&2
+  exit 1
+fi
 
 # The help on screen lists the controls and features of this build, so the notes show the same text.
 # After a script error the engine would keep running.
