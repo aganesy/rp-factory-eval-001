@@ -129,6 +129,31 @@ class Dispatch(unittest.TestCase):
             self.dispatch(github)
         self.assertEqual((github.dispatched, github.comments), ([], []))
 
+    def test_only_a_ready_open_pr_at_this_head_is_dispatched(self):
+        for name, fields, sha in (("Draft", dict(draft=True), SHA), ("closed", dict(state="closed"), SHA), ("moved", {}, MOVED)):
+            with self.subTest(name):
+                github = FakeGitHub(pr.DISPATCH)
+                github.fields.update(fields)
+                github.sha = sha
+                with self.assertRaisesRegex(pr.Error, "expected current ready head"):
+                    self.dispatch(github)
+                self.assertEqual((github.dispatched, github.comments), ([], []))
+
+    def test_missing_ready_event_is_awaited(self):
+        github = FakeGitHub(pr.DISPATCH)
+        github.latest_ready = lambda n: None
+        with self.assertRaisesRegex(pr.Error, "retry dispatch"):
+            self.dispatch(github)
+        self.assertEqual((github.dispatched, github.comments), ([], []))
+
+    def test_pr_taken_back_during_the_call_is_not_dispatched(self):
+        for fields in (dict(draft=True), dict(state="closed")):
+            with self.subTest(fields):
+                github = FakeGitHub(pr.DISPATCH, comment=lambda g, fields=fields: g.fields.update(fields))
+                with self.assertRaisesRegex(pr.Error, "ready head changed"):
+                    self.dispatch(github)
+                self.assertEqual(github.dispatched, [])
+
     def test_moved_head_is_not_dispatched(self):
         github = FakeGitHub(pr.DISPATCH, comment=move)
         with self.assertRaisesRegex(pr.Error, "ready head changed"):
