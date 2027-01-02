@@ -115,7 +115,9 @@ class Export(Case):
                           ("game reports an error", dict(GAME="echo 'ERROR: No scene'; exec sleep 9")),
                           ("help is missing", dict(HELP="")),
                           # A release build does not show this one.
-                          ("script error", dict(CHECKED="echo 'SCRIPT ERROR: Out of bounds'; exec sleep 9"))):
+                          ("script error", dict(CHECKED="echo 'SCRIPT ERROR: Out of bounds'; exec sleep 9")),
+                          ("map reports an error",
+                           dict(CHECKED="[[ $* != *adventure.tscn* ]] || echo 'ERROR: No chunk'; exec sleep 9"))):
             with self.subTest(name):
                 self.assertNotEqual(self.export(name.replace(" ", "-"), **env).returncode, 0)
                 self.assertFalse((self.folder / name.replace(" ", "-") / "notes.md").exists())
