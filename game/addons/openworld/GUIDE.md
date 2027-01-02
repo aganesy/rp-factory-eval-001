@@ -42,6 +42,10 @@ Keep `arena` in a variable, because fighters do not keep it in memory. The
 input actions get default keys and buttons. Define an action with the same name
 in the project settings to change it, for example `jump` or `attack`.
 
+For a menu that a gamepad can use, add button A to `ui_accept` and B to
+`ui_cancel` in the project settings, as in `game/project.godot`. Call
+`source.ignore_pressed()` when it closes, or the same press makes the hero jump.
+
 `hero.gd` in the demo adds the same two states with settings of their own. Leave
 out the lines for climbing and gliding if the game does not need them.
 

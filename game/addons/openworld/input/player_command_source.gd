@@ -62,6 +62,9 @@ const STICK: Dictionary[StringName, Vector2i] = {
 ## View direction, set by the camera. The command carries it into the simulation.
 var look: Vector2 = Vector2.ZERO
 
+var _ignored: Dictionary[StringName, bool] = {}
+var _ignores_next: bool = false
+
 
 func _init() -> void:
 	add_missing_actions()
@@ -71,10 +74,21 @@ func sample(_entity: SimEntity, _tick: int) -> EntityCommand:
 	var actions: int = 0
 	for action: StringName in ACTIONS:
 		# A tap can begin and end between two ticks. Then only the second call sees it.
-		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
+		if not Input.is_action_pressed(action) and not Input.is_action_just_pressed(action):
+			_ignored.erase(action)
+		elif _ignores_next or _ignored.has(action):
+			_ignored[action] = true
+		else:
 			actions |= ACTIONS[action]
+	_ignores_next = false
 	return EntityCommand.create(
 			Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"), actions, look)
+
+
+## Buttons that are down in the next tick do nothing until they are released. Call it when a menu closes,
+## because the button that closed it is often also one of the game.
+func ignore_pressed() -> void:
+	_ignores_next = true
 
 
 ## Adds default bindings. Actions that the project already defines stay as they are.

@@ -11,6 +11,7 @@ const REST: int = 150
 
 var arena: CombatArena = CombatArena.new()
 var saves: SaveGame = SaveGame.new()
+var controls: PlayerCommandSource = PlayerCommandSource.new()
 
 var _start: Vector3
 var _down: int = 0
@@ -29,11 +30,10 @@ var _may_replace: bool = false
 func _ready() -> void:
 	_start = hero.position
 	arena.reactions = preload("res://demo/elements/reactions.tres")
-	var source: PlayerCommandSource = PlayerCommandSource.new()
-	world.register(party, source)
+	world.register(party, controls)
 	world.register(goal)
 	arena.add(party.combat)
-	_camera.source = source
+	_camera.source = controls
 	_camera.target = hero
 	_numbers.watch(party, hero)
 	($Hud/Party as PartyBar).party = party

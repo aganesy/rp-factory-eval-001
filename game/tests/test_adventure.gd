@@ -140,6 +140,32 @@ func test_pause_menu_stops_the_game_and_saves() -> void:
 	check(not tree.paused, "the next scene stands still")
 
 
+func test_gamepad_uses_the_menu_without_an_effect_on_the_hero() -> void:
+	game.world.set_source(game.party.id, game.controls)
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	var states: Array[StringName] = []
+	var acts: Array[int] = []
+	game.world.ticked.connect(func(_tick: int) -> void:
+		states.append(game.party.state)
+		acts.append(game.controls.sample(game.party, 0).actions))
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		for held: int in [0, 1, 5]:
+			await pad(JOY_BUTTON_START, 1)
+			check(menu.visible, "the menu did not open")
+			await pad(button, held)
+			check(not menu.visible, "button %d held for %d ticks" % [button, held])
+			await ticks(10)
+	await pad(JOY_BUTTON_START, 1)
+	await pad(JOY_BUTTON_DPAD_DOWN, 1)
+	await pad(JOY_BUTTON_A, 1)
+	check(menu.visible and game.has_save(), "the second entry saves")
+	await pad(JOY_BUTTON_B, 1)
+	check(&"air" not in states, "the hero jumped")
+	equal(acts.max(), 0, "the hero used the button")
+	await pad(JOY_BUTTON_A, 3)
+	check(&"air" in states, "the next press does nothing")
+
+
 func test_damaged_save_is_replaced_only_when_asked_again() -> void:
 	check(game.save_game())
 	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
@@ -211,6 +237,18 @@ func press(action: int) -> void:
 	bot.actions = action
 	await ticks(2)
 	bot.actions = 0
+	await ticks(2)
+
+
+## Presses a real gamepad button for some ticks. With 0 it is released in the same tick.
+func pad(button: JoyButton, held: int) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		if pressed and held > 0:
+			await ticks(held)
 	await ticks(2)
 
 
