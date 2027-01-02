@@ -6,6 +6,7 @@ cover the changed behavior. Name the files, for example:
 Do not run the complete suite first. The PR-Factory helper refuses it, and
 the scheduled workflows cover it:
 
-- hourly.sh runs every unit test each hour. It picks up new files in tests/
-  by itself. Exclude a new Git integration test there.
-- full.sh also runs the integration tests, daily and before a release.
+- hourly.sh runs every test each hour and picks up new files in tests/ by
+  itself.
+- full.sh runs daily and before a release. If a test becomes too slow for
+  each hour, leave it out of hourly.sh only.

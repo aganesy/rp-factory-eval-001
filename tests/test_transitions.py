@@ -1,0 +1,134 @@
+import os
+import unittest
+from unittest.mock import patch
+
+import pr
+
+SHA, OLD = "a" * 40, "b" * 40
+
+
+class GitHub(pr.Factory):
+    """Several managed PRs in memory. Every write is listed in `writes`."""
+
+    def __init__(self, *pulls):
+        self.repo, self.me, self.base = "example/project", "operator", "main"
+        self.active, self.ticket, self.early, self.landed = (1, 2, 3, 4, 5), None, {}, set()
+        self.pulls, self.writes, self.comments = {p["number"]: p for p in pulls}, [], []
+
+    def get(self, n):
+        return dict(self.pulls[n])
+
+    def opens(self, marked=True):
+        return [p for p in self.pulls.values() if p["state"] == "open"]
+
+    def notes(self, n):
+        return [dict(body=text, html_url="note") for number, text in self.comments if number == n]
+
+    def comment(self, n, text):
+        self.writes.append("comment")
+        self.comments.append((n, text))
+        return "note"
+
+    def labels(self, n, add=(), remove=()):
+        self.writes.append("labels")
+        names = pr.tags(self.pulls[n]) - set(remove) | set(add)
+        self.pulls[n]["labels"] = [dict(name=x) for x in sorted(names)]
+
+    def set_draft(self, n, draft):
+        self.writes.append("draft")
+        self.pulls[n]["draft"] = draft
+
+    def api(self, path, method="GET", payload=None):
+        assert method == "PATCH" and set(payload) == {"state"}, (method, path)
+        self.writes.append("state")
+        self.pulls[int(path.rsplit("/", 1)[1])].update(payload)
+
+
+def pull(number, *labels, **fields):
+    return dict(dict(number=number, html_url=f"pull/{number}", title="Change", state="open", draft=True,
+                     merged_at=None, changed_files=0, body="<!-- pr-factory deps= -->\nText",
+                     user=dict(login="operator"), base=dict(ref="main"),
+                     head=dict(sha=SHA, ref=f"pr-factory/change-{number}", repo=dict(full_name="example/project")),
+                     labels=[dict(name=x) for x in (pr.MARK, "P1", *labels)]), **fields)
+
+
+class Cases(unittest.TestCase):
+    def refused(self, github, message, call):
+        with self.assertRaisesRegex(pr.Error, message):
+            call()
+        self.assertEqual(github.writes, [])
+
+    def labels(self, github, n):
+        return pr.tags(github.pulls[n]) - {pr.MARK, "P1"}
+
+
+@patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "false"})
+class Transitions(Cases):
+    def test_merge_refusal_is_kept_and_noted_once(self):
+        github = GitHub(pull(7, "slot:2", draft=False))
+        github.refuse(7, 2, SHA)
+        github.refuse(7, 2, SHA)
+        self.assertEqual(self.labels(github, 7), {"slot:2", pr.REFUSED})
+        self.assertEqual(len(github.comments), 1)
+        self.assertIsNone(github.mergeable(github.get(7), fresh=True))
+
+    def test_only_the_assigned_slot_records_a_refusal(self):
+        github = GitHub(pull(7, "slot:2", draft=False))
+        self.refused(github, "assigned Ready PR", lambda: github.refuse(7, 3, SHA))
+        self.refused(github, "assigned Ready PR", lambda: github.refuse(7, 2, OLD))
+
+    def test_hold_releases_the_claim_until_it_is_cleared(self):
+        github = GitHub(pull(7, "slot:2", pr.WORK))
+        github.hold(7, False, "Needs access")
+        self.assertEqual(self.labels(github, 7), {"slot:2", pr.BLOCK})
+        self.assertEqual(pr.plan(github.opens(), 2)["action"], "discover")
+        github.hold(7, True, "Access exists")
+        self.assertEqual(self.labels(github, 7), {"slot:2"})
+        self.assertEqual(pr.plan(github.opens(), 2)["action"], "implement")
+
+    def test_hold_without_a_reason_or_block_changes_nothing(self):
+        github = GitHub(pull(7, "slot:2"))
+        self.refused(github, "reason", lambda: github.hold(7, False, " "))
+        self.refused(github, "no manual hold", lambda: github.hold(7, True, "Cleared"))
+
+    def test_rework_keeps_the_claim_and_drops_old_evidence(self):
+        github = GitHub(pull(7, "slot:2", pr.REVIEW, pr.WATCH, pr.DISPATCH, draft=False))
+        self.assertTrue(github.rework(7, 2, SHA)["claimed"])
+        self.assertTrue(github.pulls[7]["draft"])
+        self.assertEqual(self.labels(github, 7), {"slot:2", pr.WORK})
+
+    def test_rework_of_a_busy_slot_leaves_the_draft_unclaimed(self):
+        github = GitHub(pull(7, "slot:2", pr.REVIEW, draft=False), pull(8, "slot:2", pr.WORK), pull(9, "slot:2", pr.WORK))
+        self.assertFalse(github.rework(7, 2, SHA)["claimed"])
+        self.assertEqual(self.labels(github, 7), {"slot:2"})
+
+    def test_rework_needs_the_current_head_and_slot(self):
+        github = GitHub(pull(7, "slot:2", draft=False))
+        self.refused(github, "assigned ready PR", lambda: github.rework(7, 3, SHA))
+        self.refused(github, "assigned ready PR", lambda: github.rework(7, 2, OLD))
+
+
+class Duplicates(Cases):
+    def test_newer_draft_is_closed_for_the_older_one(self):
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3"))
+        self.assertEqual(github.duplicate(8, 3, 7), dict(number=8, closed=True, kept=7))
+        self.assertEqual((github.pulls[7]["state"], github.pulls[8]["state"]), ("open", "closed"))
+
+    def test_pushed_or_claimed_work_is_never_closed(self):
+        for fields in (dict(changed_files=1), dict(draft=False)):
+            with self.subTest(fields=fields):
+                github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", **fields))
+                self.refused(github, "without changes", lambda: github.duplicate(8, 3, 7))
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:4", pr.WORK))
+        self.refused(github, "no other slot works on", lambda: github.duplicate(8, 3, 7))
+
+    def test_one_of_two_drafts_always_stays(self):
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3"))
+        self.refused(github, "keep the older", lambda: github.duplicate(7, 2, 8))
+        self.refused(github, "neither open nor merged", lambda: github.duplicate(7, 2, 7))
+        github = GitHub(pull(7, "slot:2", state="closed"), pull(8, "slot:3"))
+        self.refused(github, "neither open nor merged", lambda: github.duplicate(8, 3, 7))
+
+    def test_started_work_outranks_the_older_draft(self):
+        github = GitHub(pull(7, "slot:2"), pull(8, "slot:3", pr.WORK))
+        self.assertEqual(github.duplicate(7, 2, 8)["kept"], 8)
