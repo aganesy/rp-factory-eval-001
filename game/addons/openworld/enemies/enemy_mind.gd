@@ -120,11 +120,14 @@ func _perceive(view: EnemyView, delta: float) -> void:
 	if home.distance_to(view.position) > settings.home_distance:
 		_change(State.RETURN, view.position)
 	elif _sees(view):
-		_alert = settings.memory
+		# Right below or above a target that it cannot hit, it loses interest.
+		if view.right_height or _flat(view.position, view.target) >= ARRIVED:
+			_alert = settings.memory
 		_goal = view.target
 		if state != State.CHASE:
+			_alert = settings.memory
 			_change(State.CHASE, view.position)
-	elif state == State.CHASE and _alert <= 0.0:
+	if state == State.CHASE and _alert <= 0.0:
 		_change(State.RETURN, view.position)
 
 
@@ -147,7 +150,7 @@ func _fight(view: EnemyView, delta: float) -> EntityCommand:
 		var aims: bool = view.has_target and view.attack_time <= settings.aim_time
 		return _face(view, _yaw_to(view.position, view.target) if aims else view.yaw)
 	var distance: float = _flat(view.position, _goal)
-	if _sees(view) and distance <= settings.attack_distance:
+	if _sees(view) and view.right_height and distance <= settings.attack_distance:
 		_start_way(view.position)
 		var yaw: float = _yaw_to(view.position, _goal)
 		if _pause <= 0.0:
@@ -157,7 +160,7 @@ func _fight(view: EnemyView, delta: float) -> EntityCommand:
 			return EntityCommand.create(Vector2.DOWN, 0, Vector2(yaw, 0.0))
 		return _face(view, yaw)
 	if distance < ARRIVED:
-		return _face(view, view.yaw)  # It lost sight of the target here and waits until it forgets it.
+		return _face(view, view.yaw)  # It lost the target here or cannot hit it, and waits until it forgets it.
 	if _is_blocked(view, delta) and _attempts >= ATTEMPTS:
 		_change(State.RETURN, view.position)
 	return _walk(view, 1.0)

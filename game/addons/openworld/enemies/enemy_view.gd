@@ -12,3 +12,5 @@ var has_target: bool = false
 var target: Vector3 = Vector3.ZERO
 ## False if something stands between the eyes and the target.
 var clear_sight: bool = true
+## False if the target is too high or too low for the attack, such as on a ledge or in the air.
+var right_height: bool = true

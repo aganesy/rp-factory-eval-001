@@ -64,6 +64,48 @@ func test_it_does_not_see_through_a_wall_but_past_other_characters() -> void:
 	check("chase" in events, "another character hid the target")
 
 
+func test_it_gives_up_a_target_on_a_ledge_or_in_the_air() -> void:
+	for kind: String in ["brute", "slinger"]:
+		for flies: bool in [false, true]:
+			var enemy: Fighter = spawn(kind)
+			var attacks: Array[int] = [0]
+			enemy.happened.connect(func(event: StringName, _data: Dictionary) -> void: attacks[0] += int(event == &"attack_started"))
+			if not flies:
+				block(Vector3(0, 1.5, -12), Vector3(10, 3, 4.2))
+			for i: int in 60 * 30:
+				if flies or i == 0:
+					prey.body().global_position = Vector3(0, 3, -4 if flies else -10)
+					prey.velocity = Vector3.ZERO
+				await play(TICK)
+				if "return" in events:
+					break
+			var case: String = "%s, flies: %s" % [kind, flies]
+			check("return" in events, case + ": it stays at %s" % enemy.body().global_position)
+			equal(attacks[0], 0, case)
+			world.free()
+			prey.body().free()
+			enemy.body().get_parent().get_parent().free()  # The camp, which would stand in the way.
+			events.clear()
+			await before_each()
+
+
+func test_it_attacks_a_target_on_a_step_above_or_below() -> void:
+	for height: float in [-0.9, 0.9]:
+		for kind: String in ["brute", "slinger"]:
+			# Both stand still on blocks of their own.
+			block(Vector3(0, 0.5, 0), Vector3(3, 1, 3))
+			block(Vector3(0, (1 + height) / 2, -4), Vector3(3, 1 + height, 4.8))
+			prey.body().global_position = Vector3(0, 1 + height, -2)
+			var enemy: Fighter = spawn(kind)
+			enemy.body().global_position.y = 1.0
+			await play(5.0)
+			check(prey.combat.health < prey.stats.max_health, "%s, %.1f m" % [kind, height])
+			world.free()
+			prey.body().free()
+			enemy.body().get_parent().get_parent().free()  # The camp, which would stand in the way.
+			await before_each()
+
+
 func test_it_gets_around_a_low_wall() -> void:
 	var enemy: Fighter = spawn()
 	block(Vector3(0, 0.5, -5), Vector3(6, 1, 1))
