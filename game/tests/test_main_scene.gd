@@ -89,3 +89,18 @@ func test_hero_returns_after_a_fall_from_the_world() -> void:
 	check(landings.all(func(speed: float) -> bool: return speed < 2.0), "landed with %s m/s" % [landings])
 	check(Vector2(hero.global_position.x, hero.global_position.z).length() < 10.0, "hero at %s" % hero.global_position)
 	near(hero.global_position.y, 0.0, 0.02)
+
+
+func test_defeated_hero_tries_again_from_the_start() -> void:
+	var fighter: Fighter = hero.get_node("Motor") as Fighter
+	var start: Vector3 = hero.global_position
+	hero.global_position += Vector3(6, 0, 0)
+	fighter.combat.lose_health(INF, &"test", &"test")
+	await ticks(60)
+	check(fighter.combat.is_defeated(), "the defeat must be visible for a moment")
+	await ticks(120)
+	equal(fighter.combat.health, fighter.combat.stats.max_health)
+	check(hero.global_position.distance_to(start) < 0.05, "hero at %s" % hero.global_position)
+	Input.action_press(&"move_forward")
+	await ticks(30)
+	check(hero.global_position.distance_to(start) > 1.0, "cannot walk")
