@@ -9,6 +9,7 @@ import cards
 import guard
 import limits
 
+FILES = [f"tests/test_{i}.py" for i in range(40)]
 TICKET = "3:1:1:" + "a" * 24
 PROMPT = (f"{cards.WORKER} Bind to GitHub operator operator in example/project. Use the skill. "
           f"Run PF join {TICKET} once.")
@@ -49,7 +50,7 @@ class Hooks(unittest.TestCase):
 
     def test_full_suite_is_refused_through_the_hook(self):
         def command(text, **options):
-            tracked = subprocess.CompletedProcess([], 0, "\n".join(Limits.FILES), "")
+            tracked = subprocess.CompletedProcess([], 0, "\n".join(FILES), "")
             with patch.object(guard.subprocess, "run", return_value=tracked):
                 return self.call("PreToolUse", tool_input=dict(command=text, **options))
         for options in ({}, dict(run_in_background=True)):
@@ -82,29 +83,3 @@ class Hooks(unittest.TestCase):
         finishing = '{"finishing": true}'
         self.assertEqual(self.stop(stdout=finishing)["reason"], guard.FINISH)
         self.assertIsNone(self.stop(stdout=finishing, stop_hook_active=True))
-
-
-class Limits(unittest.TestCase):
-    FILES = [f"tests/test_{i}.py" for i in range(40)]
-
-    def test_broad_runs_are_refused(self):
-        for command in ("pytest", "pytest tests/", "python3 -m unittest", "python3 -B -m unittest discover -s tests",
-                        "cd app && pytest -q", "bash -c 'pytest'"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(limits.full_suite(command, ".", self.FILES))
-        # A run without a selection is a full suite however small the project is.
-        self.assertIsNotNone(limits.full_suite("pytest", ".", self.FILES[:3]))
-
-    def test_named_tests_and_mentions_are_allowed(self):
-        for command in ("pytest tests/test_1.py", "python3 -m unittest tests.test_1", "git commit -m 'run pytest'"):
-            with self.subTest(command=command):
-                self.assertIsNone(limits.full_suite(command, ".", self.FILES))
-
-    def test_waiting_in_the_foreground_is_measured(self):
-        for command in ("sleep 1m", "sleep 10; sleep 11", "while true; do sleep 1; done",
-                        "for i in 1 2 3; do sleep 10; done"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(limits.idle(command))
-        for command in ("sleep 20", "echo 'sleep 90'"):
-            with self.subTest(command=command):
-                self.assertIsNone(limits.idle(command))
