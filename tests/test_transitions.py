@@ -31,7 +31,8 @@ class GitHub(pr.Factory):
 
     def labels(self, n, add=(), remove=()):
         self.writes.append("labels")
-        names = pr.tags(self.pulls[n]) - set(remove) | set(add)
+        # Like the helper, which adds before it removes.
+        names = (pr.tags(self.pulls[n]) | set(add)) - set(remove)
         self.pulls[n]["labels"] = [dict(name=x) for x in sorted(names)]
 
     def set_draft(self, n, draft):
@@ -104,6 +105,14 @@ class Transitions(Cases):
         self.assertTrue(github.rework(7, 2, SHA)["claimed"])
         self.assertTrue(github.pulls[7]["draft"])
         self.assertEqual(self.labels(github, 7), {"slot:2", pr.WORK})
+
+    def test_rework_moves_the_pr_of_a_retired_slot(self):
+        for label in ("slot:9", None):
+            with self.subTest(label=label):
+                # With five active slots, PR 7 falls to slot 2.
+                github = GitHub(pull(7, *filter(None, [label]), draft=False))
+                self.assertTrue(github.rework(7, 2, SHA)["claimed"])
+                self.assertEqual(self.labels(github, 7), {"slot:2", pr.WORK})
 
     def test_rework_of_a_busy_slot_leaves_the_draft_unclaimed(self):
         # A session that ends within PF ready leaves the label on a Ready PR.
