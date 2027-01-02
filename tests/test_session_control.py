@@ -68,11 +68,14 @@ class Control(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             sessions.check_in(self.github, worker)
 
+    def change(self, **fields):
+        data = json.loads(self.github.pull["body"].split("```json\n")[1].split("\n```")[0])
+        self.github.pull["body"] = sessions.body(dict(data, **fields))
+
     def test_slot_without_a_join_cannot_be_activated(self):
         self.join(1)
         # An unjoined slot has no mode to verify either, so check a run that needs none.
-        data = json.loads(self.github.pull["body"].split("```json\n")[1].split("\n```")[0])
-        self.github.pull["body"] = sessions.body(dict(data, claude_cloud=False))
+        self.change(claude_cloud=False)
         with self.assertRaisesRegex(ValueError, "only confirmed sessions"):
             self.control(activate=[1, 2])
         self.assertEqual(self.control()["active"], [])
@@ -161,6 +164,41 @@ class Control(unittest.TestCase):
         self.join(1)
         with self.assertRaisesRegex(ValueError, "expected a pending"):
             self.control(approval_required=ticket(1))
+
+    def test_auto_mode_is_requested_only_for_a_pending_launch_of_this_run(self):
+        before = self.github.pull["body"]
+        for name, worker, fields in (("other run", "4" + ticket(1)[1:], {}), ("other token", ticket(1, token=TOKENS[2]), {}),
+                                     ("replaced", ticket(1), dict(generation=[2, 1])),
+                                     ("earlier generation", ticket(1, 2), {}),
+                                     ("already active", ticket(1), dict(active={"1": TOKENS[1]})),
+                                     ("finishing", ticket(1), dict(finishing=True)),
+                                     ("local host", ticket(1), dict(host="claude-local")),
+                                     ("other cloud", ticket(1), dict(claude_cloud=False))):
+            self.github.pull["body"] = before
+            self.change(**fields)
+            changed = self.github.pull["body"]
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "expected a pending"):
+                self.control(approval_required=worker)
+            self.assertEqual(self.github.pull["body"], changed)
+
+    def test_mode_report_names_each_joined_worker_once_with_its_mode(self):
+        self.join(1)
+        for entries in ([ticket(1)], [ticket(2) + "=default"], [ticket(1) + "=default"] * 2):
+            with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, "one current joined ticket"):
+                self.control(activate=[1], worker_mode=entries)
+        self.assertEqual(self.control()["active"], [])
+
+    def test_slot_without_a_worker_cannot_be_retired(self):
+        self.start()
+        self.control(retire=1, stopped=True)
+        before = self.github.pull["body"]
+        with self.assertRaisesRegex(ValueError, "confirm this session stopped"):
+            self.control(retire=1, stopped=True)
+        self.assertEqual(self.github.pull["body"], before)
+
+    def test_unchanged_roster_can_be_confirmed_again(self):
+        self.start()
+        self.assertEqual(self.control(activate=[1, 2])["active"], [1, 2])
 
 
 if __name__ == "__main__":
