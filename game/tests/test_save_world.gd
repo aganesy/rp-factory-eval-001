@@ -107,6 +107,9 @@ func test_main_scene_recovers_from_a_damaged_save() -> void:
 	await _press(KEY_F9)
 	expect_error("is no save")
 	check(message.text.begins_with("Not loaded"), message.text)
+	message.text += message.text
+	await ticks(1)
+	check(message.size.x < 1200.0, "%s runs off the screen" % message.size)
 	await _press(KEY_F5)
 	expect_error("cannot be read")
 	check("Save again" in message.text, message.text)

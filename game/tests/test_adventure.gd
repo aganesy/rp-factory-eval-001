@@ -190,6 +190,51 @@ func test_start_again_forgets_the_progress() -> void:
 	await ticks(2)
 
 
+func test_leaving_keeps_the_place() -> void:
+	var place: Vector3 = game.hero.global_position + Vector3(4, 0, 0)
+	game.hero.global_position = place
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	menu.open()
+	(menu.get_node("Box/Leave") as Button).pressed.emit()
+	await ticks(3)
+	equal(tree.current_scene.scene_file_path, DemoAdventure.MAIN)
+	tree.unload_current_scene()
+	game.free()
+	await start()
+	check(game.hero.global_position.distance_to(place) < 0.05, "the hero is at %s" % game.hero.global_position)
+	# The close button of the window.
+	game.hero.global_position = place + Vector3(3, 0, 0)
+	game.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	game.free()
+	await start()
+	check(game.hero.global_position.distance_to(place) > 2.9, "the hero is at %s" % game.hero.global_position)
+
+
+func test_leaving_without_a_save_needs_a_second_press() -> void:
+	var file: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	check(game.save_game())
+	FileAccess.open(file, FileAccess.WRITE).store_string('{"format": 99}\n{}')
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	# If one press were enough, Quit would end the tests.
+	for way_out: String in ["Quit", "Leave"]:
+		menu.open()
+		(menu.get_node("Box/" + way_out) as Button).pressed.emit()
+		expect_error("has format 99")
+		var message: Label = game.get_node("Hud/Message") as Label
+		check("Press again" in message.text)
+		await ticks(1)
+		check(message.size.x < 1200.0 and message.get_line_count() > 1, "%s runs off the screen" % message.size)
+		await ticks(3)
+		check(tree.current_scene == null, "it left at once")
+	(menu.get_node("Box/Leave") as Button).pressed.emit()
+	expect_error("has format 99")
+	await ticks(3)
+	equal(tree.current_scene.scene_file_path, DemoAdventure.MAIN)
+	check("99" in FileAccess.get_file_as_string(file), "a newer save was replaced")
+	tree.unload_current_scene()
+	await ticks(2)
+
+
 func test_menu_asks_before_it_deletes_the_progress() -> void:
 	check(game.save_game())
 	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu

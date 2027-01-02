@@ -51,6 +51,11 @@ func _ready() -> void:
 		load_game()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_quietly()
+
+
 ## Returns whether it worked. A save that cannot be read is replaced only if the player asks again.
 func save_game() -> bool:
 	var result: SaveGame.Result = saves.save(SLOT, _may_replace)
@@ -116,7 +121,7 @@ func _on_chunk_loaded(_key: Vector2i, chunk: Node3D) -> void:
 func _on_ticked(_tick: int) -> void:
 	if _save_due:
 		_save_due = false
-		_save_progress()
+		save_quietly()
 	_down = _down + 1 if party.combat.is_defeated() else 0
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
@@ -134,9 +139,11 @@ func _on_goal_happened(event: StringName, _data: Dictionary) -> void:
 	_save_due = true  # The other entities of this tick come first.
 
 
-## Says nothing if it worked, so that the message about the chest stays.
-func _save_progress() -> void:
+## Returns whether it worked, but says nothing then, so that the message about the chest stays.
+func save_quietly() -> bool:
 	# After the fallback the player knows of the damage. A newer save is never replaced without a question.
 	var is_damaged: bool = _may_replace and saves.inspect(SLOT) == SaveGame.Result.DAMAGED
-	if saves.save(SLOT, is_damaged) != SaveGame.Result.OK:
-		show_message("Not saved: " + saves.error)
+	if saves.save(SLOT, is_damaged) == SaveGame.Result.OK:
+		return true
+	show_message("Not saved: " + saves.error)
+	return false

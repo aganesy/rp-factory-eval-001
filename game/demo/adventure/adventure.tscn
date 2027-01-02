@@ -96,7 +96,7 @@ Right click / press left stick: dodge
 1 - 4 / D-pad: switch the character
 F / B at a chest: open it
 Esc / Start: pause, save and load
-It also saves at each opened chest
+It also saves at a chest and when you leave
 
 Clear both camps and open their chests.
 One lies in the west, one on the high
@@ -216,9 +216,12 @@ text = "Quit"
 process_mode = 3
 anchors_preset = 10
 anchor_right = 1.0
+offset_left = 420.0
 offset_top = 150.0
+offset_right = -420.0
 grow_horizontal = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 34
 horizontal_alignment = 1
+autowrap_mode = 2
