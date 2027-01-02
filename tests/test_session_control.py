@@ -116,6 +116,22 @@ class Control(unittest.TestCase):
         self.github.pull["state"] = "open"
         self.refused("retired session", ticket(1))
 
+    def test_upgraded_launcher_can_only_stop_the_run_of_the_previous_version(self):
+        self.start()
+        data = json.loads(self.github.pull["body"].split("```json\n")[1].split("\n```")[0])
+        # An earlier version also lacked some of today's fields.
+        for missing in ((), ("first_only",), ("claude_cloud", "first_only")):
+            old = {k: v for k, v in dict(data, skill="0" * 64).items() if k not in missing}
+            self.github.pull.update(state="open", body=sessions.body(old))
+            with self.subTest(missing=missing):
+                for options in (dict(), dict(drain=True), dict(retire=1, stopped=True)):
+                    with self.assertRaisesRegex(ValueError, "different skill installation"):
+                        self.control(**options)
+                self.assertEqual(self.github.pull["body"], sessions.body(old))
+                self.assertTrue(self.control(stop=True)["stopped"])
+                self.assertEqual(self.github.pull["state"], "closed")
+                self.assertIn('"active": {}', self.github.pull["body"])
+
     def test_drain_keeps_workers_active_and_tells_them_to_finish(self):
         self.start()
         self.assertTrue(self.control(drain=True)["finishing"])
