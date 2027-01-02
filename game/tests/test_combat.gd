@@ -221,6 +221,19 @@ func test_small_hit_area_reaches_every_height_of_the_target() -> void:
 	equal(_hero.hits.size(), 3)
 
 
+func test_fighter_outside_the_tree_is_not_hit_but_stays_in_the_arena() -> void:
+	var body: Node3D = _target.combat.body
+	var parent: Node = body.get_parent()
+	parent.remove_child(body)
+	_play([ATTACK])
+	_play(_wait(40))
+	equal(_hero.hits.size(), 0)
+	parent.add_child(body)
+	_play([ATTACK])
+	_play(_wait(10))
+	equal(_hero.hits.size(), 1)
+
+
 func test_several_targets_are_hit_in_the_order_of_their_ids() -> void:
 	for id: StringName in [&"zed", &"ann", &"mia"]:
 		_fighter(id, Vector3(0, 0, -1.4), &"monsters")

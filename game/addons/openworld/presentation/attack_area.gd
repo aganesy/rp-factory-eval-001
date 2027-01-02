@@ -24,7 +24,7 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	var attack: AttackData = combat.current_attack() if combat and combat.is_present() else null
+	var attack: AttackData = combat.current_attack() if combat and combat.is_present() and combat.body.is_inside_tree() else null
 	visible = attack != null and (combat.is_warning() or combat.is_striking())
 	if visible:
 		global_position = combat.body.get_global_transform_interpolated() * attack.hit_offset

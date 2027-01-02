@@ -88,6 +88,8 @@ All fighters that can hit each other belong to one `CombatArena`:
     arena.add(hero.combat)
     arena.add(slime.combat)
 
+- Add the fighters of a streamed chunk in `chunk_loaded`. They leave the arena
+  by themselves when they are freed.
 - Damage is `attack * damage * 100 / (100 + defense)`. To change it, extend
   `DamageFormula` and set `arena.formula`.
 - The normal attacks in `combo` follow each other when attack is pressed again.

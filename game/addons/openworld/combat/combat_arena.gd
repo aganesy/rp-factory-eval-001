@@ -16,7 +16,8 @@ func remove(id: StringName) -> void:
 	_fighters.erase(id)
 
 
-## Returns the living fighters in the order of their IDs, so that the result never depends on who came first.
+## Returns the living fighters in the tree in the order of their IDs, so that the result never depends on
+## who came first. One outside the tree, such as in a chunk that is leaving, has no position.
 func fighters() -> Array[CombatComponent]:
 	var ids: Array[StringName] = []
 	for id: StringName in _fighters.keys():
@@ -27,7 +28,7 @@ func fighters() -> Array[CombatComponent]:
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	var found: Array[CombatComponent] = []
 	for id: StringName in ids:
-		if not _fighters[id].is_defeated():
+		if _fighters[id].body.is_inside_tree() and not _fighters[id].is_defeated():
 			found.append(_fighters[id])
 	return found
 
