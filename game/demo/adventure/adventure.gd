@@ -45,6 +45,7 @@ func _ready() -> void:
 	streamer.ensure_ground(_start)
 	world.ticked.connect(_on_ticked)
 	goal.happened.connect(_on_goal_happened)
+	party.happened.connect(_on_party_happened)
 	saves.register_world(world, party.id, streamer)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if has_save():
@@ -125,8 +126,6 @@ func _on_ticked(_tick: int) -> void:
 		_save_due = false
 		save_quietly()
 	_down = _down + 1 if party.combat.is_defeated() else 0
-	if _down == 1:
-		show_message("Your party is defeated. It returns to the start")
 	if _down < REST and hero.global_position.y >= LOWEST:
 		return
 	if _down >= REST:
@@ -138,6 +137,11 @@ func _on_ticked(_tick: int) -> void:
 	hero.global_position = _start
 	hero.reset_physics_interpolation()
 	party.velocity = Vector3.ZERO
+
+
+func _on_party_happened(event: StringName, _data: Dictionary) -> void:
+	if event == &"party_defeated":
+		show_message("Your party is defeated. It returns to the start")
 
 
 func _on_goal_happened(event: StringName, _data: Dictionary) -> void:

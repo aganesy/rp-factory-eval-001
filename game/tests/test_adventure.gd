@@ -477,9 +477,15 @@ func test_hero_that_falls_into_the_sea_or_is_defeated_returns() -> void:
 	await ticks(120)
 	check(game.hero.global_position.distance_to(start_place) < 1.0, "the hero is at %s" % game.hero.global_position)
 	check("fell" in message.text, message.text)
+	var killer: Killer = Killer.new()
+	killer.id = &"killer"
+	killer.combat = game.party.combat
+	add(killer)
+	game.world.register(killer)
 	for place: int in game.party.members.size():
-		game.party.combat.lose_health(100000.0, &"", &"")
-		await ticks(2)
+		check("defeated" not in message.text, "only %d have fallen" % place)
+		killer.strikes = true
+		await ticks(3)
 	check(game.party.combat.is_defeated())
 	check("defeated" in message.text, message.text)
 	await ticks(160)
@@ -575,3 +581,15 @@ func until(done: Callable, seconds: float) -> void:
 		if done.call():
 			return
 		await ticks(1)
+
+
+## Strikes within the tick and after the party, like an enemy.
+class Killer:
+	extends SimEntity
+	var combat: CombatComponent
+	var strikes: bool = false
+
+	func _step(_command: EntityCommand, _delta: float) -> void:
+		if strikes:
+			strikes = false
+			combat.lose_health(100000.0, &"", &"")
