@@ -60,13 +60,20 @@ func save_game() -> bool:
 	return result == SaveGame.Result.OK
 
 
+## Returns whether it worked. In place of a damaged save it loads the one before. A newer one is only reported,
+## because the player may still have the version of the game that wrote it.
 func load_game() -> bool:
 	if not has_save():
 		show_message("Nothing saved yet")
 		return false
-	var done: bool = saves.load_slot(SLOT) == SaveGame.Result.OK
-	show_message("Loaded" if done else "Not loaded: " + saves.error)
-	return done
+	var result: SaveGame.Result = saves.load_slot(SLOT)
+	_may_replace = result == SaveGame.Result.DAMAGED and saves.inspect(SLOT, true) == SaveGame.Result.OK
+	if _may_replace:
+		result = saves.load_slot(SLOT, true)
+		show_message("The last save is damaged. Loaded the one before")
+	else:
+		show_message("Loaded" if result == SaveGame.Result.OK else "Not loaded: " + saves.error)
+	return result == SaveGame.Result.OK
 
 
 ## Forgets the saved progress and starts again.
@@ -125,5 +132,7 @@ func _on_goal_happened(event: StringName, _data: Dictionary) -> void:
 
 ## Says nothing if it worked, so that the message about the chest stays.
 func _save_progress() -> void:
-	if saves.save(SLOT) != SaveGame.Result.OK:
+	# After the fallback the player knows of the damage. A newer save is never replaced without a question.
+	var is_damaged: bool = _may_replace and saves.inspect(SLOT) == SaveGame.Result.DAMAGED
+	if saves.save(SLOT, is_damaged) != SaveGame.Result.OK:
 		show_message("Not saved: " + saves.error)
