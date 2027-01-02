@@ -205,6 +205,42 @@ func test_gamepad_uses_the_menu_without_an_effect_on_the_hero() -> void:
 	check(&"air" in states, "the next press does nothing")
 
 
+func test_game_pauses_when_the_window_loses_the_focus() -> void:
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(tree.paused and menu.visible)
+	# An open menu stays as it is, also when the window is back.
+	(menu.get_node("Box/Save") as Button).grab_focus()
+	tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(tree.paused and menu.visible)
+	check((menu.get_node("Box/Save") as Button).has_focus())
+	menu.close()
+
+
+func test_game_pauses_when_the_gamepad_in_use_is_lost() -> void:
+	var menu: DemoPauseMenu = game.get_node("Hud/Menu") as DemoPauseMenu
+	var press: InputEventJoypadButton = InputEventJoypadButton.new()
+	press.device = 3
+	press.button_index = JOY_BUTTON_BACK
+	var drift: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	drift.device = 2
+	drift.axis_value = 0.1
+	for event: InputEvent in [press, drift]:
+		tree.root.push_input(event)
+	Input.joy_connection_changed.emit(2, false)
+	Input.joy_connection_changed.emit(3, true)
+	check(not tree.paused, "another gamepad")
+	Input.joy_connection_changed.emit(3, false)
+	check(tree.paused and menu.visible)
+	menu.close()
+	# Who went on with the keyboard does not need it.
+	tree.root.push_input(press)
+	tree.root.push_input(InputEventKey.new())
+	Input.joy_connection_changed.emit(3, false)
+	check(not tree.paused, "the keyboard is in use")
+
+
 func test_start_again_forgets_the_progress() -> void:
 	var written: Array[String] = []
 	game.saves.saved.connect(func(slot: String) -> void: written.append(slot))
