@@ -79,3 +79,75 @@ class Limits(unittest.TestCase):
         for command in ("cat small.log", "cat large.log | head", "cat missing.log"):
             with self.subTest(command):
                 self.assertIsNone(limits.flood(command, self.folder))
+
+    def check(self, refused, allowed, files=FILES):
+        for command in refused:
+            with self.subTest(refused=command):
+                self.assertIn("would run", limits.full_suite(command, self.folder, files) or "")
+        for command in allowed:
+            with self.subTest(allowed=command):
+                self.assertIsNone(limits.full_suite(command, self.folder, files))
+
+    def test_other_ways_to_name_tests_are_understood(self):
+        self.check(refused=("py.test", "pytest .", "pytest 'tests/*.py'", "python3 -m unittest tests.unit",
+                            "pytest -q -x tests", "pytest --tb short", "$PYTHON -m pytest; pytest"),
+                   allowed=("pytest -v tests/test_1.py", "pytest tests/test_1.py::Case::test_a", "pytest ./tests/test_1.py", "pytest --help",
+                            "python3 -m unittest tests.test_1.Case", "pytest $CHANGED", "pytest `cat changed`",
+                            "pytest /work/.pr-factory/worktrees/7-abc/tests/test_1.py", "python3 -m unittest tests.unit.test_1"),
+                   files=[*FILES, *(f"tests/unit/test_{i}.py" for i in range(20))])
+
+    def test_javascript_runners_are_understood(self):
+        units, browser = [f"src/part{i}.test.ts" for i in range(30)], [f"e2e/flow{i}.spec.ts" for i in range(12)]
+        self.check(refused=("npx vitest run", "npx vitest", "npx playwright test", "npx jest", "npx vitest src"),
+                   allowed=("npx vitest related src/part1.ts", "npx vitest list", "npx vitest bench src", "npx playwright install",
+                            "npx playwright test --grep login", "npx playwright test e2e/flow1.spec.ts",
+                            "npx vitest run src/part1.test.ts", "npx jest --listTests"), files=units + browser)
+        self.assertIn("all 42 test files", limits.full_suite("npx jest", self.folder, units + browser) or "")
+        # Playwright runs only the browser tests, wherever the project keeps them.
+        for name in ("e2e", "playwright"):
+            files = units + [f"{name}/flow{i}.spec.ts" for i in range(12)]
+            self.assertIn("all 12 test files", limits.full_suite("npx playwright test", self.folder, files) or "")
+
+    def test_package_scripts_keep_their_arguments(self):
+        (self.folder / "package.json").write_text(json.dumps(dict(scripts={"test": "jest", "unit": "jest", "lint": "eslint ."})))
+        self.check(refused=("npm run unit", "npm t", "CI=1 npm test", "timeout 60 npm test", "pnpm test", "yarn unit",
+                            "npm --silent test", "npm test -- --verbose"),
+                   allowed=("npm test -- tests/test_1.py", "npm run lint", "npm run missing", "npm install", "echo npm test"))
+
+    def test_go_packages(self):
+        self.check(refused=(), allowed=("go test ./auth", "go build ./...", "go test ./... -run TestLogin"))
+        self.assertIn("every package", self.refused("go test ./...") or "")
+
+    def test_shell_text_is_read_like_a_shell_does(self):
+        (self.folder / "full.sh").write_text("pytest\n")
+        self.check(refused=("# first\npytest", "echo a#b; pytest", "FILES=tests; pytest $FILES", "sh ./full.sh",
+                            "echo $(pytest)", "echo 'a\\'; pytest", "git status && pytest # all"),
+                   allowed=("# pytest", "echo hello # pytest", "cat full.sh", "bash missing.sh", "echo \\'; echo pytest",
+                            "A=tests/test_1.py; A=tests/test_2.py; pytest $A"))
+
+    def test_script_that_calls_itself_ends(self):
+        (self.folder / "loop.sh").write_text("bash loop.sh\n")
+        self.assertIsNone(self.refused("bash loop.sh"))
+
+    def test_project_patterns_end_at_the_checkout(self):
+        config = self.folder / ".github/pr-factory/limits.json"
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps(dict(refuse=["make test"])))
+        nested = self.folder / "src/deep"
+        nested.mkdir(parents=True)
+        self.assertIn("the project lists", limits.full_suite("make test", nested, FILES) or "")
+        (self.folder / "src/.git").mkdir()
+        self.assertIsNone(limits.full_suite("make test", nested, FILES))
+
+    def test_loops_of_unknown_length_count_as_ten_rounds(self):
+        for command in ("for i in $(seq 9); do sleep 3; done", "for i in {1..9}; do sleep 3; done",
+                        "until test -f done; do sleep 1; done"):
+            with self.subTest(command):
+                self.assertTrue(limits.idle(command))
+        for command in ("for i in 1 2; do sleep 3; done", "for i in 1 2 3; do true; done; sleep 15", "timeout 30 make", "seq 30"):
+            with self.subTest(command):
+                self.assertIsNone(limits.idle(command))
+
+    def test_redirected_output_does_not_flood(self):
+        (self.folder / "large.log").write_text("x" * 50_000)
+        self.assertIsNone(limits.flood("cat large.log > copy.log", self.folder))
