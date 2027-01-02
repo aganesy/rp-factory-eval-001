@@ -2,8 +2,11 @@ class_name Fighter
 extends CharacterMotor
 ## A character that also fights. Players and enemies use it in place of [CharacterMotor].
 ##
-## It starts attacks and dodges only on the ground. They hold the character until they end, or until
+## It starts attacks and dodges only on the ground, also if it just took hold of a wall there. They hold the character until they end, or until
 ## it changes to a better state, such as climbing.
+
+## Height up to which a climbing character still counts as standing.
+const FOOT: float = 0.1
 
 @export var stats: CombatStats = CombatStats.new()
 ## Normal attacks in the order of the combo.
@@ -28,7 +31,7 @@ func is_free() -> bool:
 
 
 func _step(command: EntityCommand, delta: float) -> void:
-	combat.can_start = grounded and state in [&"ground", &"fight"]
+	combat.can_start = grounded and state in [&"ground", &"fight"] or state == &"climb" and _stands_at_wall()
 	var wanted: Vector3 = direction(command)
 	combat.step(command, Vector2(wanted.x, wanted.z), delta)
 	var actions: int = command.actions
@@ -38,6 +41,11 @@ func _step(command: EntityCommand, delta: float) -> void:
 	super(command, delta)
 	# A button that went down during the hold is no new press when the hold ends.
 	_held = actions
+
+
+## Who walks along a wall in a fight takes hold of it, often without noticing.
+func _stands_at_wall() -> bool:
+	return body().test_move(body().global_transform, Vector3.DOWN * FOOT)
 
 
 func _export_state() -> Dictionary:

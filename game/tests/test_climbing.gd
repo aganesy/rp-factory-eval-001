@@ -288,6 +288,29 @@ func test_fighter_climbs_only_when_it_is_free() -> void:
 	near(fighter.body().global_position.y, 0.0, 0.02)
 
 
+func test_fighter_can_still_fight_at_the_foot_of_a_wall() -> void:
+	for action: int in [EntityCommand.Action.ATTACK, EntityCommand.Action.DODGE]:
+		var fighter: Fighter = spawn_fighter(Vector3(1, 0, 0.5))
+		await play(2)
+		while fighter.state != &"climb":
+			await play(1, TO_WALL)
+		await play(1)
+		equal(fighter.state, &"climb")
+		await play(1, Vector2.ZERO, action)
+		equal(fighter.state, &"fight", "action %d at the foot" % action)
+		await play(90)
+		equal([fighter.state, fighter.grounded], [&"ground", true])
+		# The dodge has left the wall.
+		fighter.body().global_position = Vector3(1, 0, 0.5)
+		await play(50, TO_WALL)
+		check(fighter.body().global_position.y > 0.5, "not on the wall")
+		await play(1, Vector2.ZERO, action)
+		await play(3)
+		equal([fighter.state, fighter.combat.act], [&"climb", CombatComponent.Act.NONE], "action %d on the wall" % action)
+		world.unregister(fighter.id)
+		fighter.body().free()
+
+
 func test_dodge_costs_stamina() -> void:
 	var fighter: Fighter = spawn_fighter(Vector3(1, 0, 4))
 	await play(2)
