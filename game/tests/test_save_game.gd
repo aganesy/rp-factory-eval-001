@@ -65,6 +65,31 @@ func test_interrupted_write_leaves_the_previous_save() -> void:
 		equal(save.save("one"), SaveGame.Result.OK, "the rest does not prevent the next save")
 
 
+func test_slot_without_its_file_comes_back() -> void:
+	for level: int in [1, 2]:
+		hero["level"] = level
+		save.save("one")
+	var last: String = _text("one.save")
+	# An interruption while the new file takes the place of the old one leaves both others.
+	for left: Array in [[last, 2], [last.left(50), 1], ["", 1]]:
+		for ask: Callable in [save.load_slot.bind("one"), save.inspect.bind("one"),
+				func() -> SaveGame.Result: return SaveGame.Result.OK if save.slots() == PackedStringArray(["one"]) else SaveGame.Result.MISSING]:
+			_write("one.save.new", left[0])
+			DirAccess.remove_absolute(save.folder.path_join("one.save"))
+			equal(ask.call(), SaveGame.Result.OK, "%s with %s" % [ask, left])
+			save.load_slot("one")
+			equal(int(hero["level"]), left[1])
+	DirAccess.remove_absolute(save.folder.path_join("one.save"))
+	for level: int in [7, 8]:
+		hero["level"] = level
+		save.save("one")
+		save.load_slot("one", true)
+		equal(int(hero["level"]), 1 if level == 7 else 7, "a new save moves the old one to the backup")
+	_write("one.save.new", last)
+	save.delete("one")
+	equal(save.inspect("one"), SaveGame.Result.MISSING, "a deleted slot stays away")
+
+
 func test_damaged_save_is_reported_and_kept() -> void:
 	save.save("one")
 	save.save("one")
