@@ -88,3 +88,13 @@ func test_state_survives_as_plain_data() -> void:
 		copy.advance(TICK)
 	near(copy.value, stamina.value, 0.0001)
 	equal(copy.is_exhausted, stamina.is_exhausted)
+
+
+func test_loading_does_not_end_the_exhaustion() -> void:
+	stamina.drain(stamina.maximum)
+	advance(stamina.recovery_delay + 0.5)
+	check(stamina.value > 0.0 and stamina.is_exhausted)
+	var copy: Stamina = stamina.duplicate()
+	add(copy)
+	copy.restore_state(JSON.parse_string(JSON.stringify(stamina.export_state())))
+	check(not copy.available())
