@@ -38,6 +38,8 @@ var elements: ElementStatus = ElementStatus.new()
 
 var _entity: SimEntity
 var _hit: Array[StringName] = []
+## Fighters that have already reacted to the current attack.
+var _reacted: Array[StringName] = []
 var _held: int = 0
 var _queued: bool = false
 var _dodge_direction: Vector2 = Vector2.ZERO
@@ -125,6 +127,7 @@ func interrupt() -> void:
 	combo_index = 0
 	_queued = false
 	_hit.clear()
+	_reacted.clear()
 
 
 ## Take a hit. Returns the damage, which is 0 if the fighter avoided it.
@@ -173,8 +176,11 @@ func export_state() -> Dictionary:
 	var hit: Array[String] = []
 	for target: StringName in _hit:
 		hit.append(String(target))
+	var reacted: Array[String] = []
+	for target: StringName in _reacted:
+		reacted.append(String(target))
 	return {"health": health, "act": act, "elapsed": elapsed, "combo": combo_index, "skill_cooldown": skill_cooldown,
-			"hit": hit, "held": _held, "queued": _queued, "dodge": [_dodge_direction.x, _dodge_direction.y],
+			"hit": hit, "reacted": reacted, "held": _held, "queued": _queued, "dodge": [_dodge_direction.x, _dodge_direction.y],
 			"elements": elements.export_state()}
 
 
@@ -187,6 +193,9 @@ func restore_state(state: Dictionary) -> void:
 	_hit.clear()
 	for target: String in state["hit"]:
 		_hit.append(StringName(target))
+	_reacted.clear()
+	for target: String in state["reacted"]:
+		_reacted.append(StringName(target))
 	_held = int(state["held"])
 	_queued = state["queued"]
 	_dodge_direction = Vector2(state["dodge"][0], state["dodge"][1])
@@ -295,7 +304,7 @@ func _strike(attack: AttackData) -> void:
 			continue
 		# A target that dodges through the attack has avoided it for good.
 		_hit.append(target.id())
-		var amount: float = target.receive(self, attack)
+		var amount: float = target.receive(self, attack, _reacted)
 		if amount > 0.0:
 			_entity.happened.emit(&"hit", {"target": String(target.id()), "amount": amount, "attack": String(attack.name)})
 		if is_defeated():
