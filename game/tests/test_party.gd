@@ -124,13 +124,22 @@ func test_loaded_defeat_is_not_reported_again() -> void:
 	equal(events.size(), 0)
 
 
-func test_switch_in_the_air_and_on_a_wall_goes_on_there() -> void:
+func test_switch_while_falling_gliding_and_climbing_goes_on_there() -> void:
 	await play(1, FORWARD, JUMP)
 	await play(5, FORWARD)
 	var rise: float = party.velocity.y
 	await play(1, FORWARD, SWITCH_2)
 	equal([party.active, party.state], [1, &"air"])
 	near(party.velocity.y, rise - party.settings.gravity / 60.0, 0.001)
+	party.switch_cooldown = 0.0
+	party.body().global_position.y += 5.0
+	await play(1, FORWARD, JUMP)
+	equal(party.state, &"glide")
+	await play(1, FORWARD, SWITCH_1)
+	await play(5, FORWARD)
+	equal([party.active, party.state], [0, &"glide"])
+	await play(1, FORWARD, JUMP)
+	await play(60, FORWARD)
 	var wall: DemoBlock = DemoBlock.new()
 	wall.size = Vector3(4, 10, 2)
 	wall.position = party.body().global_position + Vector3(0, 0, -5)
@@ -286,6 +295,7 @@ func spawn(id: StringName, where: Vector3 = Vector3.ZERO, size: int = 3) -> Part
 	made.stamina = Stamina.new()
 	made.add_child(made.stamina)
 	made.add_state(ClimbState.new(ClimbSettings.new()))
+	made.add_state(GlideState.new())
 	body.add_child(made)
 	body.position = where
 	add(body)

@@ -8,7 +8,7 @@ and saves. Networking itself is not part of the framework.
 | `core/` | Commands, entities and the tick. |
 | `input/` | Turns devices into commands. |
 | `presentation/` | Cameras, visuals, audio and UI. |
-| `movement/` | Walking, jumping, climbing, stamina and the states of a character. |
+| `movement/` | Walking, jumping, climbing, gliding, stamina and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `party/` | Characters that take turns in one body. |
 | `streaming/` | Loads and unloads the parts of a large world. |
@@ -81,6 +81,11 @@ Give the motor a `Stamina` node to limit sprinting and climbing. A state that
 costs something calls `drain` in each tick or `pay` once, and ends or stays away
 when that returns false. `hold` keeps recovery from starting. `StaminaBar` shows it.
 A state that needs free hands also checks `motor.is_free`.
+
+
+`GlideState` opens a glider when jump is pressed high enough in the air, and
+closes it at the next press, on the ground or without stamina. An `Updraft` node
+lifts gliders. A `StateVisual` shows a model only during one state.
 
 `OrbitCamera` follows a character and gives its view to the command source.
 

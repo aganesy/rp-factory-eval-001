@@ -173,6 +173,39 @@ func test_spreading_reactions_end_after_one_for_each_target() -> void:
 	check(total > 2, "nothing spread")
 
 
+func test_one_attack_on_a_group_makes_each_fighter_react_once() -> void:
+	# The third one comes into reach while the attack still strikes, after a saved game was loaded.
+	var near_one: Dummy = fighter(&"near", target.body.position + Vector3(0.5, 0, 0), &"wild")
+	var late: Dummy = fighter(&"late", target.body.position + Vector3(0, 0, -3), &"wild")
+	var group: Array[Dummy] = [target, near_one, late]
+	var ember: ElementData = element(&"ember")
+	var gale: ElementData = element(&"gale")
+	var wildfire: ReactionData = reaction(&"wildfire", ember, gale)
+	wildfire.area_radius = 5.0
+	wildfire.area_element = gale
+	arena.reactions = ReactionTable.new()
+	arena.reactions.reactions = [wildfire] as Array[ReactionData]
+	for dummy: Dummy in group:
+		dummy.combat.elements.apply(ember, 5.0, null)
+	var swing: AttackData = attack(gale, 1.0)
+	swing.active = 0.2
+	hero.combat.combo = [swing] as Array[AttackData]
+	var press: EntityCommand = EntityCommand.create(Vector2.ZERO, EntityCommand.Action.ATTACK)
+	world.set_source(&"hero", ScriptedCommandSource.new([press] as Array[EntityCommand], world.tick))
+	while not "reacted wildfire" in target.events:
+		play(1)
+		check(world.tick < 100, "no reaction")
+		if world.tick >= 100:
+			return
+	world.restore_state(JSON.parse_string(JSON.stringify(world.export_state(), "", true, true)))
+	late.body.position = target.body.position
+	play(30)
+	for dummy: Dummy in group:
+		equal(dummy.events.count("reacted wildfire"), 1, String(dummy.id))
+	check("damaged %s" % swing.name in late.events, "the late one was not hit")
+	check(not hero.combat.export_state()["reacted"], "the next attack starts again")
+
+
 func test_damage_over_time_pulses_and_restarts_without_adding_up() -> void:
 	var burn: ReactionData = reaction(&"burn", fire, water)
 	burn.pulse_damage = 0.1

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://addons/openworld/party/party_fighter.gd" id="1"]
 [ext_resource type="Script" path="res://addons/openworld/party/party_member.gd" id="2"]
@@ -10,9 +10,14 @@
 [ext_resource type="Script" path="res://demo/hero.gd" id="8"]
 [ext_resource type="Script" path="res://addons/openworld/movement/stamina.gd" id="9"]
 
+[ext_resource type="Script" path="res://addons/openworld/presentation/state_visual.gd" id="wing_script"]
+
 [sub_resource type="CylinderShape3D" id="shape"]
 height = 1.8
 radius = 0.35
+
+[sub_resource type="PrismMesh" id="wing"]
+size = Vector3(2.6, 0.35, 1.1)
 
 [node name="Hero" type="CharacterBody3D"]
 script = ExtResource("8")
@@ -33,3 +38,11 @@ script = ExtResource("9")
 [node name="Figure" type="Node3D" parent="." node_paths=PackedStringArray("party")]
 script = ExtResource("7")
 party = NodePath("../Motor")
+
+[node name="Wing" type="MeshInstance3D" parent="." node_paths=PackedStringArray("motor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0.1)
+visible = false
+mesh = SubResource("wing")
+script = ExtResource("wing_script")
+motor = NodePath("../Motor")
+state = &"glide"
