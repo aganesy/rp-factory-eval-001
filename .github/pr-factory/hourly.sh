@@ -1,8 +1,11 @@
 set -euo pipefail
 export PYTHONPATH="$PWD/.claude/skills/pr-factory/scripts"
-# Every unit test. Only the daily run includes the Git integration test.
+# Every unit test. Only the daily run includes the Git integration tests.
 files=()
 for file in tests/test_*.py; do
-  [[ "$file" == tests/test_target.py ]] || files+=("$file")
+  case "$file" in
+    tests/test_target.py | tests/test_races.py) ;;
+    *) files+=("$file") ;;
+  esac
 done
 python3 -B -m unittest "${files[@]}"
