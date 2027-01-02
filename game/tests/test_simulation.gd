@@ -142,6 +142,20 @@ func test_id_is_unique_and_free_again_after_removal() -> void:
 	check(world.register(second), "the ID of a freed entity is still taken")
 
 
+func test_order_follows_entities_that_come_and_go() -> void:
+	var world: SimWorld = _world([&"b", &"d"])
+	equal(world.ids(), [&"b", &"d"] as Array[StringName])
+	_record(world, &"c", [])
+	_record(world, &"a", [])
+	equal(world.ids(), [&"a", &"b", &"c", &"d"] as Array[StringName])
+	world.unregister(&"b")
+	world.find_entity(&"d").free()
+	check(world.find_entity(&"d") == null, "a freed entity was found")
+	equal(world.ids(), [&"a", &"c"] as Array[StringName])
+	world.ids().remove_at(0)
+	equal(world.ids().size(), 2, "the caller changed the world")
+
+
 func test_world_ticks_with_the_physics_and_reports_it() -> void:
 	var world: SimWorld = _world([&"a"])
 	await ticks(2)

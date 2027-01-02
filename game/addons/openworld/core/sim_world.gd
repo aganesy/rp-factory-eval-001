@@ -11,6 +11,8 @@ var automatic: bool = true
 
 var _entities: Dictionary[StringName, SimEntity] = {}
 var _sources: Dictionary[StringName, CommandSource] = {}
+## The sorted IDs. Empty until they are needed after a change.
+var _order: Array[StringName] = []
 
 
 func _physics_process(delta: float) -> void:
@@ -21,11 +23,11 @@ func _physics_process(delta: float) -> void:
 ## Adds an entity. Without a source it does nothing. Returns false if its ID is empty or taken.
 ## A freed entity leaves the world by itself.
 func register(entity: SimEntity, source: CommandSource = null) -> bool:
-	_forget_freed()
-	if entity.id.is_empty() or _entities.has(entity.id):
+	if entity.id.is_empty() or find_entity(entity.id):
 		push_warning("SimWorld: an entity needs a unique ID, got '%s'" % entity.id)
 		return false
 	_entities[entity.id] = entity
+	_order.clear()
 	set_source(entity.id, source)
 	return true
 
@@ -33,6 +35,7 @@ func register(entity: SimEntity, source: CommandSource = null) -> bool:
 func unregister(id: StringName) -> void:
 	_entities.erase(id)
 	_sources.erase(id)
+	_order.clear()
 
 
 ## Hands an entity to a player, an AI or a script.
@@ -42,17 +45,20 @@ func set_source(id: StringName, source: CommandSource) -> void:
 
 ## Returns null for an unknown ID.
 func find_entity(id: StringName) -> SimEntity:
-	_forget_freed()
-	return _entities.get(id)
+	# Every AI asks in every tick, so this looks at one entity only.
+	if is_instance_valid(_entities.get(id)):
+		return _entities[id]
+	return null
 
 
 ## Returns all IDs in the order in which the entities are stepped.
 func ids() -> Array[StringName]:
 	_forget_freed()
-	var found: Array[StringName] = _entities.keys()
-	# StringName compares by address, which differs between runs.
-	found.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return found
+	if _order.is_empty():
+		_order = _entities.keys()
+		# StringName compares by address, which differs between runs.
+		_order.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return _order.duplicate()
 
 
 ## Runs one tick.
