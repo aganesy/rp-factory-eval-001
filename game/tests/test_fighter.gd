@@ -138,6 +138,9 @@ func test_player_defeats_no_target_but_sees_the_damage() -> void:
 
 func test_attack_area_is_visible_only_before_and_during_the_hit() -> void:
 	var shown: AttackArea = station.find_children("*", "AttackArea", false, false)[0] as AttackArea
+	# They move in every frame. With interpolation they would start at their last place.
+	for node: Node in [shown, station.get_node("DamageNumbers")]:
+		check(not node.is_physics_interpolated(), node.name)
 	check(not shown.visible)
 	await play([ATTACK, 0, 0])
 	check(shown.visible)

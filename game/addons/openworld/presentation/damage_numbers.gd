@@ -9,6 +9,11 @@ extends Node3D
 @export_range(0.0, 20.0) var height: float = 2.3
 
 
+func _init() -> void:
+	# The numbers move in every frame, not in every tick.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 ## Show the damage of [param entity] above [param body] until one of them is freed.
 func watch(entity: SimEntity, body: Node3D) -> void:
 	entity.happened.connect(_show.bind(body))
