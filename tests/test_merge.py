@@ -8,15 +8,19 @@ MERGE = ("PUT", "/pulls/7/merge")
 
 
 class GitHub(pr.Factory):
-    """One green PR of slot 2. `later` changes it between the CI queries and the merge request."""
+    """One PR of slot 2, green unless `ci` says otherwise.
 
-    def __init__(self, later=None, ready=(1, 1), shared=(), refusals=(), **fields):
+    `later` changes it between the CI queries and the merge request.
+    """
+
+    def __init__(self, later=None, ready=(1, 1), shared=(), refusals=(), ci="green", **fields):
         self.base, self.active, self.ticket = "main", (1, 2, 3, 4, 5), None
         self.current = dict(dict(number=7, html_url="pull/7", title="Change", state="open", draft=False, body="",
                                  mergeable=True, mergeable_state="clean", head=dict(sha=SHA, ref="pr-factory/change"),
                                  labels=self.named("slot:2", "P2")), **fields)
         self.later, self.ready, self.shared = later or {}, list(ready), list(shared)
         self.refusals, self.info, self.writes, self.merged_answer = list(refusals), {}, [], True
+        self.ci = ci
 
     @staticmethod
     def named(*labels):
@@ -32,7 +36,7 @@ class GitHub(pr.Factory):
         return []
 
     def gate(self, p):
-        return dict(ci="green", checks=[pr.STATIC], ready_id=self.ready.pop(0), **pr.summary(p))
+        return dict(ci=self.ci, checks=[pr.STATIC], ready_id=self.ready.pop(0), **pr.summary(p))
 
     def latest_ready(self, n):
         return dict(id=self.ready.pop(0), created_at="2026-01-01T00:00:00Z")
@@ -70,6 +74,19 @@ class Merge(unittest.TestCase):
         self.refused(GitHub(), "expected your assigned", slot=3)
         self.refused(GitHub(head=dict(sha=MOVED, ref="pr-factory/change")), "expected your assigned")
         self.refused(GitHub(draft=True), "expected your assigned")
+
+    def test_only_green_checks_allow_a_merge(self):
+        for ci in ("failed", "pending", "no CI evidence"):
+            with self.subTest(ci=ci):
+                self.refused(GitHub(ci=ci), f"not mergeable: {ci}")
+
+    def test_pr_on_hold_closed_or_in_conflict_is_refused_at_once(self):
+        for fields, message in ((dict(labels=GitHub.named("slot:2", "P2", "blocked")), "closed or on hold"),
+                                (dict(labels=GitHub.named("slot:2", "P2", "merge:refused")), "closed or on hold"),
+                                (dict(state="closed"), "closed or on hold"),
+                                (dict(mergeable=False), "not mergeable: conflict")):
+            with self.subTest(fields=fields):
+                self.refused(GitHub(**fields), message)
 
     def test_change_during_the_ci_queries_stops_the_merge(self):
         for later in (dict(labels=GitHub.named("slot:2", "P2", "merge:refused")),
