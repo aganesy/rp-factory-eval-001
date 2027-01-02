@@ -23,7 +23,10 @@ and saves. Networking itself is not part of the framework.
    After `restore_state`, the same commands give the same result.
 6. **Chance is state.** An entity owns its `RandomNumberGenerator` and exports
    its `seed` and `state` as strings, because JSON rounds large integers.
-   Global random functions and the clock have no place in gameplay.
+   Global random functions and the clock have no place in gameplay. That
+   includes `pick_random()` and `shuffle()` of arrays, `randomize()`, scene tree
+   timers and frame counters. Pick with `items[rng.randi_range(0, last)]` and
+   count time down in `_step`.
 
 `tests/test_simulation.gd` checks the results, and that no script outside
 `input/` and `presentation/` uses input, the clock or global random functions.

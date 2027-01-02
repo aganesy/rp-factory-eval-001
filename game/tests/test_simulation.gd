@@ -222,9 +222,13 @@ func test_every_action_has_a_desktop_and_a_gamepad_binding() -> void:
 func test_simulation_code_reads_no_input_clock_or_global_chance() -> void:
 	# Only input/ turns devices into commands, and only presentation/ may react to events directly.
 	var forbidden: RegEx = RegEx.create_from_string(
-			"\\b(Input|InputMap|Time|OS)\\.|\\bfunc _(process|input|unhandled_\\w*input)\\b|(?<![.\\w])(rand\\w*|seed)\\(")
-	check(forbidden.search("\tif Input.is_action_pressed(&\"jump\"):") != null)
-	check(forbidden.search("\tvar chance: float = randf()") != null)
+			"\\b(Input|InputMap|Time|OS)\\.|\\bfunc _(process|input|unhandled_\\w*input)\\b|(?<![.\\w])(rand\\w*|seed)\\("
+			# These array functions use the global generator, and randomize() the clock.
+			+ "|\\.(pick_random|shuffle|randomize|create_timer)\\(|\\bEngine\\.get_\\w*frames")
+	for line: String in ["if Input.is_action_pressed(&\"jump\"):", "var chance: float = randf()", "drop = loot.pick_random()",
+			"deck.shuffle()", "rng.randomize()", "await get_tree().create_timer(1.0).timeout",
+			"var now: int = Engine.get_physics_frames()"]:
+		check(forbidden.search("\t" + line) != null, line)
 	check(forbidden.search("\tvar chance: float = rng.randf()") == null)
 	var searched: int = 0
 	for folder: String in DirAccess.get_directories_at(ADDON):
