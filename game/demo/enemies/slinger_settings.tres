@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/enemies/enemy_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+sight_distance = 12.0
+patrol_distance = 2.0
+home_distance = 13.0
+attack_distance = 8.0
+retreat_distance = 4.0
+aim_time = 0.55
+attack_pause = 2.0

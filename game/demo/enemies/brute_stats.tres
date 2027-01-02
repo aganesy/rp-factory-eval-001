@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/combat/combat_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_health = 420.0
+attack = 90.0
+defense = 40.0
+team = &"monsters"
