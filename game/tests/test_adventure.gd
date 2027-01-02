@@ -469,8 +469,9 @@ func test_hero_that_falls_into_the_sea_or_is_defeated_returns() -> void:
 	check(game.hero.global_position.distance_to(start_place) < 1.0, "the hero is at %s" % game.hero.global_position)
 	check("fell" in message.text, message.text)
 	for place: int in game.party.members.size():
+		check("defeated" not in message.text, "only %d have fallen" % place)
 		game.party.combat.lose_health(100000.0, &"", &"")
-		await ticks(2)
+		await ticks(3)
 	check(game.party.combat.is_defeated())
 	check("defeated" in message.text, message.text)
 	await ticks(160)
