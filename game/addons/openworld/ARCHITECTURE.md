@@ -11,6 +11,7 @@ and saves. Networking itself is not part of the framework.
 | `movement/` | Walking, jumping and the states of a character. |
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `streaming/` | Loads and unloads the parts of a large world. |
+| `elements/` | Elements on a target and their reactions. |
 | any other | More gameplay, such as quests. |
 
 1. **Commands are the only way in.** A `CommandSource` turns a player, an AI or
@@ -103,6 +104,31 @@ All fighters that can hit each other belong to one `CombatArena`:
   `CombatComponent` directly. See `demo/training_target.gd`.
 
 The station `demo/stations/20_combat.tscn` shows it in the main scene.
+
+## Add elements and reactions
+
+An `ElementData` is a name, a color and how fast it fades. Set it as `element`
+of an `AttackData`. A `ReactionData` names the element on the target, the one
+that arrives, and any mix of effects: a multiplier for the hit, damage around
+the target, damage over time and a hold. Collect the reactions in a
+`ReactionTable` and give it to the arena:
+
+    arena.reactions = preload("res://demo/elements/reactions.tres")
+
+- An element without a reaction stays and fades. The same element again renews
+  its strength, but never adds to it.
+- An arriving element reacts with the oldest element first, and goes on with the
+  next while it has strength left. What is left after a reaction is lost.
+- Of several reactions for the same two elements, the first in the table counts.
+- Hits of the same tick count in the order of the attacker IDs.
+- An area can spread an element, and that can react again. Each fighter reacts
+  at most once to an attack, so this always ends.
+- Damage over time of the same reaction starts again instead of adding up. It
+  keeps the higher damage. A longer hold replaces a shorter one.
+- `happened` reports `element_applied`, `reacted` and `released`. Damage by a
+  reaction is a `damaged` event with the name of the reaction as its `cause`.
+
+The station `demo/stations/40_elements.tscn` shows a sample set.
 
 ## Stream a large world
 
