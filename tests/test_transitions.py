@@ -121,6 +121,15 @@ class Transitions(Cases):
         self.assertFalse(github.rework(7, 2, SHA)["claimed"])
         self.assertEqual(self.labels(github, 7), {"slot:2"})
 
+    def test_rework_keeps_the_evidence_until_github_shows_a_draft(self):
+        github = GitHub(pull(7, "slot:2", pr.REVIEW, pr.DISPATCH, draft=False))
+        with patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}), \
+                patch.object(github, "confirm_transition", side_effect=pr.Error("not confirmed")) as confirm, \
+                self.assertRaisesRegex(pr.Error, "not confirmed"):
+            github.rework(7, 2, SHA)
+        confirm.assert_called_once_with(7, SHA, True)
+        self.assertEqual(self.labels(github, 7), {"slot:2", pr.WORK, pr.REVIEW, pr.DISPATCH})
+
     def test_rework_needs_the_current_head_and_slot(self):
         github = GitHub(pull(7, "slot:2", draft=False))
         self.refused(github, "assigned ready PR", lambda: github.rework(7, 3, SHA))

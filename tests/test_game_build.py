@@ -28,7 +28,7 @@ import json, os, re, sys
 args, path = sys.argv[1:], os.environ["STATE"]
 state = json.load(open(path))
 assets, command = state["assets"], " ".join(args)
-if command == os.environ["FAIL"]:
+if os.environ["FAIL"] and re.search(os.environ["FAIL"], command):
     sys.exit("HTTP 502")
 if args[:2] == ["release", "view"]:
     sys.exit(0 if state["release"] else 1)
@@ -179,10 +179,19 @@ class Publish(Case):
 
     def test_failed_upload_leaves_the_last_build(self):
         self.publish("first")
-        self.assertNotEqual(self.publish("second", fail="release upload game-latest new-openworld-macos.zip --clobber"), 0)
+        self.assertNotEqual(self.publish("second", fail="release upload .* new-openworld-macos"), 0)
         files, notes = self.published()
         self.assertEqual(({x: files[x] for x in FILES}, notes), (dict.fromkeys(FILES, "first"), "first"))
         # The next run also removes what the failed one left.
+        self.assertEqual(self.publish("third"), 0)
+        self.assertEqual(self.published(), (dict.fromkeys(FILES, "third"), "third"))
+
+    def test_failed_rename_puts_the_last_file_back(self):
+        self.publish("first")
+        # The fourth to sixth upload are those of the second build.
+        self.assertNotEqual(self.publish("second", fail="PATCH .*/4 -f name=openworld-"), 0)
+        files, notes = self.published()
+        self.assertEqual(({x: files[x] for x in FILES}, notes), (dict.fromkeys(FILES, "first"), "first"))
         self.assertEqual(self.publish("third"), 0)
         self.assertEqual(self.published(), (dict.fromkeys(FILES, "third"), "third"))
 

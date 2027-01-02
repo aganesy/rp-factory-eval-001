@@ -53,14 +53,21 @@ jobs:
           fi
           id="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .id)"
           asset() { gh api "repos/$GH_REPO/releases/$id/assets" --jq ".[] | select(.name == \"$1\") | .id"; }
+          remove() { if [[ -n "$1" ]]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$1"; fi; }
+          rename() { if [[ -n "$1" ]]; then gh api -X PATCH "repos/$GH_REPO/releases/assets/$1" -f name="$2" --silent; fi; }
           # Upload everything first, so that a failed upload leaves the last build in place.
           for file in "${files[@]}"; do
             cp "$file" "new-$file"
             gh release upload "$TAG" "new-$file" --clobber
           done
           for file in "${files[@]}"; do
+            remove "$(asset "old-$file")"
             old="$(asset "$file")"
-            if [[ -n "$old" ]]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"; fi
-            gh api -X PATCH "repos/$GH_REPO/releases/assets/$(asset "new-$file")" -f name="$file" --silent
+            rename "$old" "old-$file"
+            if ! rename "$(asset "new-$file")" "$file"; then
+              rename "$old" "$file"
+              exit 1
+            fi
+            remove "$old"
           done
           gh release edit "$TAG" --prerelease --title "Latest game build" --notes-file notes.md

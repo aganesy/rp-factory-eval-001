@@ -7,6 +7,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import limits
+
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "Godot_v4.8-stable_linux.x86_64"
 
@@ -75,6 +77,25 @@ class Scheduled(unittest.TestCase):
                                             env=dict(PATH=f"{folder}/bin:{os.environ['PATH']}"), capture_output=True, text=True)
                     self.assertEqual(result.stdout, "python\ngame\n")
                     self.assertEqual(result.returncode, python or game)
+
+
+class Limit(unittest.TestCase):
+    """Workers run the tests of their change. The whole suite is for the scheduled runs."""
+
+    def reason(self, command):
+        return limits.full_suite(command, str(ROOT), [])
+
+    def test_a_run_of_all_game_tests_is_refused(self):
+        for command in ("bash game/tools/test.sh", "./game/tools/test.sh", "cd game && bash tools/test.sh", "bash /work/game/tools/test.sh",
+                        "timeout 300 bash game/tools/test.sh 2>&1 | tail -5", "GAME_TEST_SECONDS=5 bash game/tools/test.sh"):
+            with self.subTest(command=command):
+                self.assertIn("broad test run", self.reason(command) or "")
+
+    def test_named_files_and_other_commands_are_allowed(self):
+        for command in ("bash game/tools/test.sh game/tests/test_project.gd", "bash game/tools/check.sh", "cat game/tools/test.sh",
+                        "git diff game/tools/test.sh"):
+            with self.subTest(command=command):
+                self.assertIsNone(self.reason(command))
 
 
 if __name__ == "__main__":
