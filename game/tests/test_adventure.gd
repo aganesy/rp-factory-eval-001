@@ -18,12 +18,26 @@ class Bot:
 	var actions: int = 0
 	## Presses the button in every second tick instead of holding it.
 	var taps: bool = false
+	var _last: Vector3
+	## Ticks without a step forward. From [constant PATIENCE] on, it walks sideways around what is in the way.
+	var _stuck: int = 0
+	const PATIENCE: int = 30
+	const DETOUR: int = 45
 
 	func sample(entity: SimEntity, tick: int) -> EntityCommand:
 		var place: Vector3 = (entity as CharacterMotor).body().global_position
 		var way: Vector3 = (goal - place) * Vector3(1, 0, 1)
 		var walks: bool = goal.is_finite() and way.length() > 0.3
 		var look: Vector2 = Vector2(atan2(-way.x, -way.z), 0.0) if walks else Vector2.ZERO
+		if not walks or actions:
+			_stuck = 0
+		elif _stuck >= PATIENCE or place.distance_to(_last) < 0.02:
+			_stuck = (_stuck + 1) % (PATIENCE + DETOUR)
+		else:
+			_stuck = 0
+		_last = place
+		if _stuck >= PATIENCE:
+			look.x += PI / 2
 		return EntityCommand.create(Vector2.UP if walks else Vector2.ZERO, 0 if taps and tick % 2 else actions, look)
 
 
