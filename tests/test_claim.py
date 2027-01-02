@@ -14,12 +14,12 @@ class GitHub(pr.Factory):
         self.repo, self.active, self.ticket, self.finishing = "example/project", active, None, False
         self.early, self.landed = {}, set()
         self.drafts = {n: dict(labels={"pr-factory", *labels}, sha=HEAD) for n, labels in drafts.items()}
-        self.racing, self.after, self.pushed = racing, after, []
+        self.racing, self.after, self.pushed, self.needs = racing, after, [], ""
 
     def get(self, n):
         p = self.drafts[n]
         return dict(number=n, html_url=f"pull/{n}", title="Change", state="open", draft=True,
-                    body="<!-- pr-factory deps= -->\n" + AUTO, labels=[dict(name=x) for x in sorted(p["labels"])],
+                    body=f"<!-- pr-factory deps={self.needs} -->\n" + AUTO, labels=[dict(name=x) for x in sorted(p["labels"])],
                     head=dict(sha=p["sha"], ref=f"pr-factory/change-{n}"))
 
     def opens(self, marked=True):
@@ -114,3 +114,14 @@ class Claim(unittest.TestCase):
         self.refused("slot already working", github)
         self.refused("slot already working", github, own=True)
         self.assertEqual(github.claim(1, 1, HEAD, testing=[2])["slot"], 1)
+
+    def test_prerequisite_must_be_merged_even_without_its_label(self):
+        # PF next adds the label to its own list only, so the PR itself can lack it.
+        for merged in ({8}, set(), {8, 9}):
+            github = GitHub({1: ("slot:1", "P2")})
+            github.needs = "8,9"
+            with self.subTest(merged), patch.object(github, "merged", merged.__contains__):
+                if merged == {8, 9}:
+                    self.assertEqual(github.claim(1, 1, HEAD)["sha"], CLAIMED)
+                else:
+                    self.refused("dependency not merged", github)
