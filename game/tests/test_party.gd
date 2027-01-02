@@ -157,6 +157,7 @@ func test_switch_while_falling_gliding_and_climbing_goes_on_there() -> void:
 
 func test_defeated_character_is_replaced_at_once_and_cannot_return() -> void:
 	await play(1, Vector2.ZERO, SWITCH_2)
+	party.combat.elements.hold = 5.0
 	party.combat.lose_health(INF, &"trap", &"trap")
 	await play(1, FORWARD)
 	equal([party.active, party.state], [2, &"ground"], "the next one, without waiting")
