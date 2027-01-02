@@ -12,6 +12,7 @@ and saves. Networking itself is not part of the framework.
 | `combat/` | Health, attacks, a skill and a dodge. |
 | `party/` | Characters that take turns in one body. |
 | `streaming/` | Loads and unloads the parts of a large world. |
+| `save/` | Save slots with a section for each system. |
 | `elements/` | Elements on a target and their reactions. |
 | any other | More gameplay, such as quests. |
 
@@ -180,7 +181,30 @@ List their files in a `WorldManifest` and add a `WorldStreamer` to the scene:
   An entity near the player is therefore always there, but the tick in which a
   distant one starts can differ. Switch `background` off for replays.
 - Before placing the player from a save, call `restore_state` and then
-  `ensure_ground`.
+  `ensure_ground`. `SaveGame.register_world` does both.
 - `ground_margin` must exceed the size of the player plus the way of one tick.
 - A missing or broken chunk reports an error and stays empty. It is tried again
   after the player has been far away.
+
+## Save and load
+
+`SaveGame` writes slots to `user://saves`. `register_world` covers all entities,
+with the player and the party, and the chunks that have been present:
+
+    saves.register_world(world, &"hero", streamer)
+    saves.register("quests", 2, quests.export_state, quests.restore_state, migrate)
+    if saves.save("slot1") != SaveGame.Result.OK:
+        show_message(saves.error)
+
+- Load between ticks, with the same entities and movement states registered as
+  when saving. Spawned entities, such as enemies, must exist before that.
+- Raise the version of a section when its data changes. `migrate` gets the old
+  data and its version, and returns the data of the next version.
+- Nothing is restored unless the whole file can be read. A section that no
+  system claims is kept for the next save. Call `start_new_game` to forget it.
+- `save` refuses to replace a damaged or newer save. Ask the player, then pass
+  `true`. The previous good save stays as a backup: `load_slot("slot1", true)`.
+- Connect a checkpoint to `autosave`, which has a slot of its own.
+- Files hold JSON only. Loading one never creates a script or an object.
+
+The station `demo/stations/70_saving.tscn` shows it in the main scene.
