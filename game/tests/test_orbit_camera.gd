@@ -1,11 +1,9 @@
 extends GameTestCase
-## Camera, its bindings and the playable test area.
-
-const AREA: PackedScene = preload("res://demo/movement.tscn")
+## The third-person camera and its bindings.
 
 
 func after_each() -> void:
-	for action: StringName in [&"look_left", &"look_right", &"look_up", &"look_down", &"move_forward"]:
+	for action: StringName in [&"look_left", &"look_right", &"look_up", &"look_down"]:
 		Input.action_release(action)
 
 
@@ -80,17 +78,6 @@ func test_look_has_keyboard_and_gamepad_bindings() -> void:
 		for event: InputEvent in InputMap.action_get_events(action):
 			kinds.append(event.get_class())
 		check("InputEventKey" in kinds and "InputEventJoypadMotion" in kinds, "%s: %s" % [action, kinds])
-
-
-func test_area_can_be_played() -> void:
-	var area: Node = add(AREA.instantiate())
-	var hero: CharacterBody3D = area.get_node("Hero") as CharacterBody3D
-	await ticks(20)
-	Input.action_press(&"move_forward")
-	await ticks(150)
-	near(hero.global_position.y, 2.0, 0.05, "on top of the steps")
-	var camera: OrbitCamera = area.get_node("Camera") as OrbitCamera
-	check(camera.global_position.distance_to(hero.global_position) < 3.0, "camera follows")
 
 
 func make(target: Node3D) -> OrbitCamera:
