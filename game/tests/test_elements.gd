@@ -233,6 +233,36 @@ func test_damage_over_time_pulses_and_restarts_without_adding_up() -> void:
 	near(lost(), HIT * 0.3, 0.001, "a weak attacker must not lower the damage")
 
 
+func test_fighter_defeated_by_damage_over_time_starts_nothing_in_that_tick() -> void:
+	var burn: ReactionData = reaction(&"burn", fire, water)
+	burn.pulse_damage = 0.1
+	burn.pulse_interval = 0.5
+	burn.pulses = 1
+	target.combat.combo = [attack(null, 0.0)]
+	strike(target, fire)
+	strike(target, water)
+	play(29)
+	target.combat.health = 1.0
+	world.set_source(target.id, ScriptedCommandSource.new([EntityCommand.create(Vector2.ZERO, EntityCommand.Action.ATTACK)], world.tick))
+	play(1)
+	check(target.combat.is_defeated(), "the pulse did not come in this tick")
+	equal(target.combat.act, CombatComponent.Act.NONE)
+	# Nothing may go on after it is brought back.
+	target.combat.heal(1000.0)
+	play(1)
+	equal(target.combat.act, CombatComponent.Act.NONE)
+
+
+func test_two_reactions_to_one_hit_multiply_each_other() -> void:
+	reaction(&"steam", fire, water).multiplier = 1.5
+	reaction(&"freeze", ice, water).multiplier = 2.0
+	strike(target, fire)
+	strike(target, ice)
+	lost()
+	strike(target, water, 2.0)
+	near(lost(), HIT * 3.0)
+
+
 func test_hold_stops_attacks_and_ends() -> void:
 	reaction(&"freeze", ice, water).hold_time = 0.5
 	target.combat.combo = [attack(null, 1.0)] as Array[AttackData]
