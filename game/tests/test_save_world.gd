@@ -55,7 +55,7 @@ func test_main_scene_saves_and_loads_by_key() -> void:
 	var station: Node3D = main.get_node("Saving")
 	(station.get("saves") as SaveGame).folder = "user://main_scene"
 	var plate: StepPlate = station.get_node("Plate/Counter")
-	var message: Label3D = station.get_node("Message")
+	var message: Label = station.get_node("Hud/Message")
 	await ticks(5)
 	await _press(KEY_F9)
 	equal(message.text, "Nothing saved yet")
@@ -71,6 +71,15 @@ func test_main_scene_saves_and_loads_by_key() -> void:
 	equal([message.text, plate.count, party.active], ["Loaded", 0, 0])
 	equal(party.combat.health, party.members[0].stats.max_health)
 	near(hero.global_position.distance_to(start), 0.0, 0.05)
+	check(message.is_visible_in_tree() and message.modulate.a == 1.0, "the player sees no answer")
+	await ticks(240)
+	near(message.modulate.a, 0.0)
+	await _press(KEY_F5)
+	near(message.modulate.a, 1.0)
+	await ticks(120)
+	await _press(KEY_F5)
+	await ticks(100)
+	near(message.modulate.a, 1.0, 0.001, "the first message fades the second")
 
 
 func _press(code: Key) -> void:
