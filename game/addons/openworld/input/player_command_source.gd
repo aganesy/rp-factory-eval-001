@@ -20,6 +20,10 @@ const KEYS: Dictionary[StringName, Key] = {
 	&"skill": KEY_E,
 	&"burst": KEY_Q,
 	&"interact": KEY_F,
+	&"look_left": KEY_LEFT,
+	&"look_right": KEY_RIGHT,
+	&"look_up": KEY_UP,
+	&"look_down": KEY_DOWN,
 }
 const MOUSE: Dictionary[StringName, MouseButton] = {&"attack": MOUSE_BUTTON_LEFT}
 const PAD: Dictionary[StringName, JoyButton] = {
@@ -35,6 +39,10 @@ const STICK: Dictionary[StringName, Vector2i] = {
 	&"move_right": Vector2i(JOY_AXIS_LEFT_X, 1),
 	&"move_forward": Vector2i(JOY_AXIS_LEFT_Y, -1),
 	&"move_back": Vector2i(JOY_AXIS_LEFT_Y, 1),
+	&"look_left": Vector2i(JOY_AXIS_RIGHT_X, -1),
+	&"look_right": Vector2i(JOY_AXIS_RIGHT_X, 1),
+	&"look_up": Vector2i(JOY_AXIS_RIGHT_Y, -1),
+	&"look_down": Vector2i(JOY_AXIS_RIGHT_Y, 1),
 }
 
 ## View direction, set by the camera. The command carries it into the simulation.

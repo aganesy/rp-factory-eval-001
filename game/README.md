@@ -18,6 +18,11 @@ the repository:
 
     "$(bash game/tools/godot.sh)" --path game
 
+To try walking, jumping and the camera, open `demo/movement.tscn` and press F6,
+or add `res://demo/movement.tscn` to the command. Click to look around with the
+mouse, press Esc to release it. Move with WASD, sprint with Shift and jump with
+Space, or use a gamepad.
+
 `godot.sh` verifies the download with the checksum in the script and keeps it
 in `~/.cache/openworld-godot`. Set `GODOT_CACHE` to use another folder. To move
 to a new version, change `version` and `sha512` together.

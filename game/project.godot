@@ -31,6 +31,7 @@ enabled=PackedStringArray("res://addons/openworld/plugin.cfg")
 
 [physics]
 
+common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 
 [rendering]
