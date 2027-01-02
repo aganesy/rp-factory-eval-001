@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/combat/dodge_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+duration = 0.35
+invulnerable = 0.25
+speed = 11.0
+stamina_cost = 20.0

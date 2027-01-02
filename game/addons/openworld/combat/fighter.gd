@@ -1,0 +1,45 @@
+class_name Fighter
+extends CharacterMotor
+## A character that also fights. Players and enemies use it in place of [CharacterMotor].
+##
+## It starts attacks and dodges only on the ground. They hold the character until they end, or until
+## it changes to a better state, such as climbing.
+
+@export var stats: CombatStats = CombatStats.new()
+## Normal attacks in the order of the combo.
+@export var combo: Array[AttackData] = []
+@export var skill: AttackData
+@export var dodge: DodgeData
+
+var combat: CombatComponent
+
+
+func _ready() -> void:
+	combat = CombatComponent.new(self, body(), stats)
+	combat.combo = combo
+	combat.skill = skill
+	combat.dodge = dodge
+	combat.spend_stamina = func(cost: float) -> bool: return stamina == null or stamina.pay(cost)
+	add_state(FightState.new())
+
+
+func is_free() -> bool:
+	return combat.moves_freely()
+
+
+func _step(command: EntityCommand, delta: float) -> void:
+	combat.can_start = grounded and state in [&"ground", &"fight"]
+	var wanted: Vector3 = direction(command)
+	combat.step(command, Vector2(wanted.x, wanted.z), delta)
+	super(command, delta)
+
+
+func _export_state() -> Dictionary:
+	var data: Dictionary = super()
+	data["combat"] = combat.export_state()
+	return data
+
+
+func _restore_state(data: Dictionary) -> void:
+	super(data)
+	combat.restore_state(data["combat"])

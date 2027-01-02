@@ -49,6 +49,11 @@ func body() -> CharacterBody3D:
 	return get_parent() as CharacterBody3D
 
 
+## Whether the character can start something else. Fighters override this, because an attack holds them.
+func is_free() -> bool:
+	return true
+
+
 ## True in the one tick in which a button goes down.
 func just_pressed(action: EntityCommand.Action) -> bool:
 	return _pressed & action != 0

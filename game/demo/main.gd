@@ -12,6 +12,8 @@ const CONTROLS: PackedStringArray = [
 const LOWEST: float = -20.0
 
 var stations: Array[DemoStation] = []
+## Everything that can be hit in this scene. Stations reach it through the hero.
+var arena: CombatArena = CombatArena.new()
 
 var _start: Vector3
 
@@ -25,6 +27,7 @@ func _ready() -> void:
 	_start = hero.position
 	var source: PlayerCommandSource = PlayerCommandSource.new()
 	world.register(motor(), source)
+	arena.add(motor().combat)
 	camera.source = source
 	camera.target = hero
 	_load_stations()
@@ -32,8 +35,8 @@ func _ready() -> void:
 	world.ticked.connect(_on_ticked)
 
 
-func motor() -> CharacterMotor:
-	return hero.get_node("Motor") as CharacterMotor
+func motor() -> Fighter:
+	return hero.get_node("Motor") as Fighter
 
 
 ## Cells of a grid around the start, which stays free. The first is straight ahead.

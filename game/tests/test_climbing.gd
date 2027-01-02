@@ -69,6 +69,28 @@ func test_marked_and_flat_surfaces_cannot_be_climbed() -> void:
 	equal(motor.state, &"ground", "a strong overhang")
 
 
+func test_enemies_and_loose_objects_are_no_walls() -> void:
+	wall.free()
+	var other: CharacterMotor = spawn(&"enemy", Vector3(0, 0, -0.5))
+	var crate: RigidBody3D = RigidBody3D.new()
+	var target: StaticBody3D = StaticBody3D.new()
+	target.add_child(SimEntity.new())
+	for body: PhysicsBody3D in [other.body(), crate, target]:
+		if body != other.body():
+			other.body().position.x = 10.0
+			var shape: CollisionShape3D = CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			(shape.shape as BoxShape3D).size = Vector3(2, 3, 1)
+			body.add_child(shape)
+			body.position = Vector3(0, 1.5, -0.6)
+			add(body)
+		place(Vector3(0, 0, 0.5))
+		for i: int in 30:
+			await play(1, TO_WALL)
+			check(motor.state != &"climb", "climbs a %s" % body.get_class())
+		body.position.z = -20.0
+
+
 func test_slopes_up_to_the_limit_are_walked_and_steeper_ones_climbed() -> void:
 	wall.free()
 	for case: Array in [[44.0, &"ground"], [50.0, &"climb"]]:
@@ -250,6 +272,35 @@ func test_loading_at_any_tick_continues_the_same_way() -> void:
 	near(height(), 8.0, 0.03, "arrived on top")
 
 
+func test_fighter_climbs_only_when_it_is_free() -> void:
+	var fighter: Fighter = spawn_fighter(Vector3(1, 0, 0.5))
+	await play(2)
+	await play(1, TO_WALL, EntityCommand.Action.ATTACK)
+	equal(fighter.combat.act, CombatComponent.Act.ATTACK)
+	await play(5, TO_WALL)
+	equal(fighter.state, &"fight", "an attack at a wall is not cut short")
+	while fighter.state != &"climb":
+		await play(1, TO_WALL)
+	await play(40, TO_WALL)
+	fighter.combat.lose_health(INF, &"test", &"test")
+	await play(90, TO_WALL)
+	equal([fighter.state, fighter.grounded], [&"fight", true], "a defeated character climbs")
+	near(fighter.body().global_position.y, 0.0, 0.02)
+
+
+func test_dodge_costs_stamina() -> void:
+	var fighter: Fighter = spawn_fighter(Vector3(1, 0, 4))
+	await play(2)
+	await play(1, -TO_WALL, EntityCommand.Action.DODGE)
+	equal(fighter.combat.act, CombatComponent.Act.DODGE)
+	near(fighter.stamina.value, 100.0 - fighter.dodge.stamina_cost)
+	await play(40)
+	fighter.stamina.value = fighter.dodge.stamina_cost - 5.0
+	fighter.stamina.hold()
+	await play(1, -TO_WALL, EntityCommand.Action.DODGE)
+	equal(fighter.combat.act, CombatComponent.Act.NONE, "too tired to dodge")
+
+
 func test_hero_climbs_the_tower_of_the_demo() -> void:
 	var main: Node = add((load("res://demo/main.tscn") as PackedScene).instantiate())
 	await ticks(2)
@@ -273,7 +324,15 @@ func test_hero_climbs_the_tower_of_the_demo() -> void:
 	near(hero.global_position.y, 8.0, 0.05, "hero at %s" % hero.global_position)
 
 
-func spawn(id: StringName, where: Vector3) -> CharacterMotor:
+func spawn_fighter(where: Vector3) -> Fighter:
+	var fighter: Fighter = Fighter.new()
+	fighter.combo = [AttackData.new()]
+	fighter.dodge = DodgeData.new()
+	spawn(&"fighter", where, fighter)
+	return fighter
+
+
+func spawn(id: StringName, where: Vector3, made: CharacterMotor = CharacterMotor.new()) -> CharacterMotor:
 	var body: CharacterBody3D = CharacterBody3D.new()
 	var holder: CollisionShape3D = CollisionShape3D.new()
 	var shape: CylinderShape3D = CylinderShape3D.new()
@@ -282,7 +341,6 @@ func spawn(id: StringName, where: Vector3) -> CharacterMotor:
 	holder.shape = shape
 	holder.position.y = 0.9
 	body.add_child(holder)
-	var made: CharacterMotor = CharacterMotor.new()
 	made.id = id
 	made.settings = MovementSettings.new()
 	made.stamina = Stamina.new()

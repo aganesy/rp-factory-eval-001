@@ -5,7 +5,7 @@ extends MovementState
 ## Walking or flying against a wall takes hold of it. Toward the wall is up, away from it is down. Jump leaps
 ## up, interact lets go. Without stamina the character falls.
 
-## Put a body into this group if it cannot be climbed.
+## Put a body into this group if it cannot be climbed. Bodies that move an entity never can.
 const BLOCKED_GROUP: StringName = &"not_climbable"
 ## A surface may lean over by this angle from the horizontal plane, in radians. Beyond it is a ceiling.
 const MAX_ANGLE: float = PI * 2.0 / 3.0
@@ -41,7 +41,7 @@ func _priority() -> int:
 
 
 func _can_start(motor: CharacterMotor, command: EntityCommand) -> bool:
-	if motor.stamina and not motor.stamina.available():
+	if not motor.is_free() or motor.stamina and not motor.stamina.available():
 		return false
 	if _let_go and not motor.grounded and (motor.state == _name() or motor.time_in_state < settings.let_go_time):
 		return false
@@ -58,6 +58,8 @@ func _enter(motor: CharacterMotor, _previous: StringName) -> void:
 
 
 func _step(motor: CharacterMotor, command: EntityCommand, delta: float) -> bool:
+	if not motor.is_free():
+		return false  # Defeated on the wall.
 	if not _way.is_empty():
 		return _go_over(motor, delta)
 	var wall: Dictionary = _wall_ahead(motor, command) if _normal.is_zero_approx() else _wall(motor, Vector3.ZERO, -_flat(_normal))
@@ -217,10 +219,20 @@ func _wall(motor: CharacterMotor, offset: Vector3, direction: Vector3, parts: Ar
 		if gap > (TOUCH if motor.grounded else settings.reach):
 			continue
 		var angle: float = (hit["normal"] as Vector3).angle_to(Vector3.UP)
-		if angle <= motor.settings.max_slope or angle > MAX_ANGLE or (hit["collider"] as Node).is_in_group(BLOCKED_GROUP):
+		if angle <= motor.settings.max_slope or angle > MAX_ANGLE or not _is_climbable(hit["collider"]):
 			return {}
 		return {"normal": hit["normal"], "gap": gap}
 	return {}
+
+
+## Characters, loose objects and bodies with an entity of their own are no walls.
+static func _is_climbable(collider: Node) -> bool:
+	if collider.is_in_group(BLOCKED_GROUP) or collider is CharacterBody3D or collider is RigidBody3D:
+		return false
+	for child: Node in collider.get_children():
+		if child is SimEntity:
+			return false
+	return true
 
 
 func _ray(motor: CharacterMotor, from: Vector3, to: Vector3) -> Dictionary:
