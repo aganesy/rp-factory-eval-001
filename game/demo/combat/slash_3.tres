@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/openworld/combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = &"slash_3"
+startup = 0.25
+active = 0.12
+recovery = 0.5
+damage = 1.8
+hit_offset = Vector3(0, 1, -1.5)
+hit_radius = 1.4

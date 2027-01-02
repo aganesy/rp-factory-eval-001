@@ -1,0 +1,128 @@
+# Architecture
+
+These rules keep co-op play possible later without rewriting movement, combat
+and saves. Networking itself is not part of the framework.
+
+| Folder | Content |
+| --- | --- |
+| `core/` | Commands, entities and the tick. |
+| `input/` | Turns devices into commands. |
+| `presentation/` | Cameras, visuals, audio and UI. |
+| `movement/` | Walking, jumping and the states of a character. |
+| `combat/` | Health, attacks, a skill and a dodge. |
+| `streaming/` | Loads and unloads the parts of a large world. |
+| any other | More gameplay, such as quests. |
+
+1. **Commands are the only way in.** A `CommandSource` turns a player, an AI or
+   a script into one `EntityCommand` per tick. Gameplay never reads `Input`.
+2. **State changes only in the physics tick.** `SimWorld` first asks for all
+   commands, then calls `step` on each `SimEntity` in the order of the IDs.
+   `_process`, input events, animations and the UI change no game state.
+3. **Presentation observes.** It reads state or connects to `SimEntity.happened`
+   and `SimWorld.ticked`. Removing it must not change a result.
+4. **IDs are stable.** An ID is unique in its world and never changes. Saved
+   data names other entities by ID, never by node path.
+5. **State is plain data.** `export_state` returns only what JSON can hold.
+   After `restore_state`, the same commands give the same result.
+6. **Chance is state.** An entity owns its `RandomNumberGenerator` and exports
+   its `seed` and `state` as strings, because JSON rounds large integers.
+   Global random functions and the clock have no place in gameplay. That
+   includes `pick_random()` and `shuffle()` of arrays, `randomize()`, scene tree
+   timers and frame counters. Pick with `items[rng.randi_range(0, last)]` and
+   count time down in `_step`.
+
+`tests/test_simulation.gd` checks the results, and that no script outside
+`input/` and `presentation/` uses input, the clock or global random functions.
+
+## Add an entity
+
+Extend `SimEntity` and override `_step`, `_export_state` and `_restore_state`.
+It may be a child of the body that it moves. Then give it to the world:
+
+    hero.id = &"hero"
+    world.register(hero, PlayerCommandSource.new())
+
+`set_source` hands it to an AI or to a `ScriptedCommandSource` at any time.
+`PlayerCommandSource` adds default bindings for keyboard, mouse and gamepad. An
+action that the project defines itself is left alone.
+
+To save with full precision, use `JSON.stringify(state, "", true, true)`.
+
+## Move a character
+
+A character is a `CharacterBody3D` with a collision shape and a
+`CharacterMotor` as its child. Use a shape with a flat bottom, such as a
+cylinder: a capsule gets stuck at steps. The origin of the body is at its feet.
+`MovementSettings` and `CameraSettings` are resources that can be saved as files
+and edited in the inspector.
+
+To add a way to move, such as climbing, extend `MovementState` and pass it to
+`motor.add_state`. The motor runs one state per tick:
+
+- A state starts when `_can_start` returns true and its `_priority` is higher
+  than that of the current state. Ground and air have priority 0.
+- It ends when `_step` returns false. Then the best state that can start
+  follows.
+- In `_step`, set `motor.velocity` and call `motor.move`, or use helpers such as
+  `motor.steer` and `motor.fall`.
+- `motor.just_pressed` tells a press from a held button. Call `motor.use_jump`
+  if the state reacts to the jump button itself.
+- Everything it remembers between ticks belongs into `_export_state`.
+
+Add the same states before restoring a saved game.
+`OrbitCamera` follows a character and gives its view to the command source.
+
+## Let a character fight
+
+Use `Fighter` in place of `CharacterMotor`. Players and enemies differ only in
+their command source and their resources:
+
+| Resource | Content |
+| --- | --- |
+| `CombatStats` | Health, attack, defense, team and the size that attacks can hit. |
+| `AttackData` | Times of warning, hit and pause, damage, hit area and cooldown. |
+| `DodgeData` | Length, speed, invulnerable time and stamina cost. |
+
+All fighters that can hit each other belong to one `CombatArena`:
+
+    arena.add(hero.combat)
+    arena.add(slime.combat)
+
+- Add the fighters of a streamed chunk in `chunk_loaded`. They leave the arena
+  by themselves when they are freed.
+- Damage is `attack * damage * 100 / (100 + defense)`. To change it, extend
+  `DamageFormula` and set `arena.formula`.
+- The normal attacks in `combo` follow each other when attack is pressed again.
+  An attack hits a target once, and its own team only with `hits_own_team`.
+- Set `combat.spend_stamina` to a function that takes the cost and returns
+  whether it was paid. Without it a dodge is free.
+- `happened` reports `attack_started`, `hit`, `damaged`, `defeated`, `dodged`
+  and `healed`. `DamageNumbers` and `AttackArea` show examples.
+- A state with a priority above 5, such as climbing, interrupts an attack.
+- Something that fights without walking, such as a turret, can own a
+  `CombatComponent` directly. See `demo/training_target.gd`.
+
+The station `demo/stations/20_combat.tscn` shows it in the main scene.
+
+## Stream a large world
+
+Cut the world into square chunk scenes with a `Node3D` at the centre of each.
+List their files in a `WorldManifest` and add a `WorldStreamer` to the scene:
+
+    streamer.manifest = preload("res://demo/world/manifest.tres")
+    streamer.world = world
+    streamer.focus = hero_body
+
+- Each `SimEntity` in a chunk needs an ID that is unique in the whole world. It
+  keeps its state while the chunk is away. One that was freed or moved to a
+  node outside the chunk does not return with it. Neither does the physics body
+  that is its parent, so give each entity a body of its own.
+- `chunk_loaded` is the place to give entities a `CommandSource`.
+- Chunks arrive when the disk is done, except for the ground next to the focus.
+  An entity near the player is therefore always there, but the tick in which a
+  distant one starts can differ. Switch `background` off for replays.
+- Before placing the player from a save, call `restore_state` and then
+  `ensure_ground`.
+- `ground_margin` must exceed the size of the player plus the way of one tick.
+- A missing or broken chunk reports an error and stays empty. It is tried again
+  after the player has been far away.
