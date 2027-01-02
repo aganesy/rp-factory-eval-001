@@ -16,6 +16,6 @@ const SIZE: float = 28.0
 
 
 ## Override to connect the station with the game, such as to register its entities.
-## Runs before the first tick. The hero carries its [CharacterMotor] as the child "Motor".
+## Runs before the first tick. The hero carries its [Fighter] as the child "Motor".
 func setup(_world: SimWorld, _hero: CharacterBody3D) -> void:
 	pass
