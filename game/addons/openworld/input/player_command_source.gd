@@ -85,8 +85,8 @@ func sample(_entity: SimEntity, _tick: int) -> EntityCommand:
 			Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"), actions, look)
 
 
-## Buttons that are down in the next tick do nothing until they are released. Call it when a menu closes,
-## because the button that closed it is often also one of the game.
+## Buttons that are down in the next tick do nothing until they are released. Call it when a menu closes
+## and when a scene starts, because the button that led there is often also one of the game.
 func ignore_pressed() -> void:
 	_ignores_next = true
 

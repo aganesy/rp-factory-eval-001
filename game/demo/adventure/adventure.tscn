@@ -96,6 +96,7 @@ Right click / press left stick: dodge
 1 - 4 / D-pad: switch the character
 F / B at a chest: open it
 Esc / Start: pause, save and load
+It also saves at each opened chest
 
 Clear both camps and open their chests.
 One lies in the west, one on the high
@@ -169,9 +170,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -180.0
-offset_top = -170.0
+offset_top = -200.0
 offset_right = 180.0
-offset_bottom = 170.0
+offset_bottom = 200.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
@@ -195,6 +196,11 @@ text = "Save"
 custom_minimum_size = Vector2(0, 48)
 theme_override_font_sizes/font_size = 24
 text = "Load"
+
+[node name="Again" type="Button" parent="Hud/Menu/Box"]
+custom_minimum_size = Vector2(0, 48)
+theme_override_font_sizes/font_size = 24
+text = "Start again"
 
 [node name="Leave" type="Button" parent="Hud/Menu/Box"]
 custom_minimum_size = Vector2(0, 48)

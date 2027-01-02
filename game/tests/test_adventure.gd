@@ -69,13 +69,11 @@ func test_camp_is_cleared_the_chest_opened_and_the_game_continued() -> void:
 	await walk(chest.global_position + Vector3(0, 0, 1.5), 15.0)
 	await press(INTERACT)
 	equal(game.goal.opened, ["wood_chest"] as Array[String])
-	check(game.save_game())
+	# The chest saved the game by itself.
 	var place: Vector3 = game.hero.global_position
 	var health: float = game.party.combat.health
 	game.free()
 	await start()
-	check(game.load_game())
-	await ticks(5)
 	check(game.hero.global_position.distance_to(place) < 0.1, "the hero is at %s" % game.hero.global_position)
 	near(game.party.combat.health, health)
 	chest = game.streamer.find_chunk(Vector2i(-2, 0)).get_node("Chest") as DemoChest
@@ -166,6 +164,58 @@ func test_gamepad_uses_the_menu_without_an_effect_on_the_hero() -> void:
 	check(&"air" in states, "the next press does nothing")
 
 
+func test_start_again_forgets_the_progress() -> void:
+	var written: Array[String] = []
+	game.saves.saved.connect(func(slot: String) -> void: written.append(slot))
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(10)
+	equal(written, [DemoAdventure.SLOT] as Array[String], "a chest saves once")
+	game.start_again()
+	check(not game.has_save())
+	await ticks(3)
+	check(tree.current_scene is DemoAdventure)
+	equal((tree.current_scene as DemoAdventure).goal.opened, [] as Array[String])
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_button_that_starts_again_does_not_make_the_next_hero_jump() -> void:
+	var press: InputEventJoypadButton = InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	# The menu leads to the same map or to the main scene.
+	for scene: String in ["res://demo/adventure/adventure.tscn", DemoAdventure.MAIN]:
+		Input.parse_input_event(press)
+		if is_instance_valid(game):
+			game.start_again()
+			game.free()
+		else:
+			tree.change_scene_to_file(scene)
+		await ticks(10)
+		equal(tree.current_scene.scene_file_path, scene)
+		equal((tree.current_scene.get_node("Hero/Motor") as Fighter).state, &"ground", scene)
+		var release: InputEventJoypadButton = press.duplicate()
+		release.pressed = false
+		Input.parse_input_event(release)
+		await ticks(2)
+	tree.unload_current_scene()
+	await ticks(2)
+
+
+func test_damaged_save_starts_a_new_game_and_stays() -> void:
+	check(game.save_game())
+	game.free()
+	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
+	FileAccess.open(path, FileAccess.WRITE).store_string("damaged")
+	await start()
+	expect_error("is no save")
+	equal(game.goal.opened, [] as Array[String])
+	game.goal.note(&"used", {}, &"wood_chest")
+	await ticks(2)
+	expect_error("cannot be read")
+	equal(FileAccess.get_file_as_string(path), "damaged")
+
+
 func test_damaged_save_is_replaced_only_when_asked_again() -> void:
 	check(game.save_game())
 	var path: String = _folder.path_join(DemoAdventure.SLOT + ".save")
@@ -220,7 +270,8 @@ func start() -> void:
 	game = SCENE.instantiate() as DemoAdventure
 	game.saves.folder = _folder
 	add(game)
-	check(game.streamer.find_chunk(Vector2i(0, 0)) != null, "the hero starts without ground")
+	var place: Vector3 = game.hero.global_position / game.streamer.manifest.chunk_size
+	check(game.streamer.find_chunk(Vector2i(roundi(place.x), roundi(place.z))) != null, "the hero starts without ground")
 	bot = Bot.new()
 	game.world.set_source(game.party.id, bot)
 	await ticks(5)

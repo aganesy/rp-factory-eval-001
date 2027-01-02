@@ -65,8 +65,9 @@ A party has up to four members. To show them, add `PartyFigure` to the body and
 
 ## Add an enemy
 
-1. Copy `demo/enemies/brute.tscn`. It is a body with a `Fighter` named `Fighter`
-   and an `EnemyBrain` named `Brain`.
+1. Copy the folder `demo/enemies` to the same place in your project, because its
+   scenes refer to the other files there. `brute.tscn` is a body with a `Fighter`
+   named `Fighter` and an `EnemyBrain` named `Brain`.
 2. Give the fighter other `CombatStats` and attacks. Use another `team` than
    that of the party. A long `startup` is a clear warning.
 3. Give the brain other `EnemySettings`. For a ranged enemy set
@@ -85,7 +86,8 @@ A party has up to four members. To show them, add `PartyFigure` to the body and
    `arena.reactions = preload("res://reactions.tres")`.
 4. Set the element in the attacks that should apply it.
 
-`demo/elements/reactions.tres` has five elements to start with.
+`demo/elements/reactions.tres` has five elements to start with. Copy its whole
+folder to the same place to use them.
 
 ## Add a chunk to a large world
 
