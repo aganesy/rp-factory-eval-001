@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-max_health = 420.0
-attack = 90.0
+max_health = 1700.0
+attack = 225.0
 defense = 40.0
 team = &"monsters"
