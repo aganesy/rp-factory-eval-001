@@ -1,4 +1,4 @@
-extends GameTestCase
+extends MotorTestCase
 ## Climbs with the same commands as a player. The wall stands at z = 0, faces +z and is 4 m high.
 
 const JUMP: int = EntityCommand.Action.JUMP
@@ -6,11 +6,8 @@ const SPRINT: int = EntityCommand.Action.SPRINT
 const LET_GO: int = EntityCommand.Action.INTERACT
 const TO_WALL: Vector2 = Vector2(0, -1)
 
-var world: SimWorld
-var motor: CharacterMotor
 var climb: ClimbState
 var wall: DemoBlock
-var events: Array[StringName] = []
 
 
 func before_each() -> void:
@@ -385,38 +382,12 @@ func spawn_fighter(where: Vector3) -> Fighter:
 	return fighter
 
 
-func spawn(id: StringName, where: Vector3, made: CharacterMotor = CharacterMotor.new()) -> CharacterMotor:
-	var body: CharacterBody3D = CharacterBody3D.new()
-	var holder: CollisionShape3D = CollisionShape3D.new()
-	var shape: CylinderShape3D = CylinderShape3D.new()
-	shape.height = 1.8
-	shape.radius = 0.35
-	holder.shape = shape
-	holder.position.y = 0.9
-	body.add_child(holder)
-	made.id = id
-	made.settings = MovementSettings.new()
+## The character can climb.
+func spawn(id: StringName, where: Vector3 = Vector3.ZERO, made: CharacterMotor = CharacterMotor.new()) -> CharacterMotor:
 	made.stamina = Stamina.new()
 	made.add_child(made.stamina)
 	made.add_state(ClimbState.new(ClimbSettings.new()))
-	body.add_child(made)
-	body.position = where
-	add(body)
-	made.happened.connect(func(event: StringName, _data: Dictionary) -> void: events.append(event))
-	check(world.register(made))
-	return made
-
-
-## Gives the same command to every character for some ticks.
-func play(count_of_ticks: int, move: Vector2 = Vector2.ZERO, actions: int = 0, yaw: float = 0.0) -> void:
-	var commands: Array[EntityCommand] = []
-	for i: int in count_of_ticks:
-		commands.append(EntityCommand.create(move, actions, Vector2(yaw, 0)))
-	for id: StringName in world.ids():
-		world.set_source(id, ScriptedCommandSource.new(commands, world.tick))
-	var until: int = world.tick + count_of_ticks
-	while world.tick < until:
-		await world.ticked
+	return super(id, where, made)
 
 
 ## Starts again on the ground.
@@ -435,12 +406,3 @@ func at() -> Vector3:
 
 func height() -> float:
 	return at().y
-
-
-func block(where: Vector3, size: Vector3, turned: float = 0.0) -> DemoBlock:
-	var made: DemoBlock = DemoBlock.new()
-	made.size = size
-	made.position = where
-	made.rotation_degrees.x = turned
-	add(made)
-	return made
